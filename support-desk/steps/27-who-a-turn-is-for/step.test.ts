@@ -129,7 +129,10 @@ describe('Step 27: who a turn is for', () => {
 
     test('the signed-in chat needs the shop login', async () => {
         assert.equal((await postAs(undefined, `${MY_SHOP}/conversation`)).status, 401);
-        assert.equal((await postAs(signIn('user-ada', 'ada@example.com').replace(/.$/, 'x'), `${MY_SHOP}/conversation`)).status, 401);
+        // A forged token: the signature of another secret. (Changing its last character may change no bit of it.)
+        const [header, body] = signIn('user-ada', 'ada@example.com').split('.');
+        const forged = `${header}.${body}.${createHmac('sha256', 'not-the-shop-secret').update(`${header}.${body}`).digest('base64url')}`;
+        assert.equal((await postAs(forged, `${MY_SHOP}/conversation`)).status, 401);
     });
 
     test('signed in, the visitor gets their own orders as a skill; anonymous, they don\'t', async () => {
