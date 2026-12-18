@@ -10,8 +10,13 @@ import './console.js';
 import './help-center.js';
 import './orders.js';
 import './services.js';
+// From step 28: the Slack connector, and its adapter for chatbot channels.
+import '@3flows/connectors-slack/register';
+import '@3flows/connectors-slack/intelligence';
+import './account.js';
+import './team.js';
 
-const CONSOLE = 'http://127.0.0.1:3002';
+const CONSOLE = 'http://127.0.0.1:3004';
 
 const settled = (id: string) => eventually(async () => { const t = await post(`${API}/getTicket`, { id }); return t.status !== 'new' && t; });
 const call = (id: string, name: string, args: object) => ({ text: '', toolCalls: [{ id, name, arguments: args }] });
@@ -48,11 +53,11 @@ async function agui(body: Record<string, unknown>): Promise<Array<Record<string,
 const aguiRun = (message: string, state: Record<string, unknown>) =>
     agui({ runId: 'run-1', state, messages: [{ id: 'm1', role: 'user', content: message }] });
 
-describe('Step 35: a console for the team', () => {
+describe('Step 36: a console for the team', () => {
     let id: string;
 
     before(async () => {
-        await runOffline('./steps/35-a-console/intelligence.yml');
+        await runOffline('./steps/36-a-console/intelligence.yml');
         await post(`${API}/orders/seedOrders`);
         ScriptedAI.reset(triageScript());
         id = (await post(`${API}/createTicket`, { email: 'ada@example.com', subject: 'Order', body: 'Where is my order A-1042?' })).id;

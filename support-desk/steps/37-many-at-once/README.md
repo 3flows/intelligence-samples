@@ -1,9 +1,9 @@
-# Step 36 – Many at once
+# Step 37 – Many at once
 
 `retriage` triages every routed ticket again with `inference().collection(tickets)`: three at a time, a second attempt for failures, and a result for every ticket. The report says which tickets moved to another team and which failed.
 
 ```sh
-yarn step:36
+yarn step:37
 curl -X POST localhost:3000/retriage
 ```
 

@@ -7,6 +7,7 @@
   "scripts": {
     "build": "rm -rf dist && tsc",
     "test": "yarn build && node --test --test-concurrency=1 dist/steps/*/*.test.js",
+    "rehearse:30": "yarn build && node dist/steps/30-rehearse-before-release/rehearse.js",
     "step:01": "yarn build && node dist/steps/01-intelligent-service/main.js",
     "step:02": "yarn build && node dist/steps/02-anatomy-of-a-call/main.js",
     "step:03": "yarn build && node dist/steps/03-prompts-as-configuration/main.js",
@@ -42,16 +43,21 @@
     "step:30": "yarn build && node dist/steps/30-rehearse-before-release/main.js",
     "step:30:slack": "yarn build && node dist/steps/30-rehearse-before-release/main.slack.js",
     "step:31": "yarn build && node dist/steps/31-skills-and-agents/main.js",
+    "step:31:slack": "yarn build && node dist/steps/31-skills-and-agents/main.slack.js",
     "step:32": "yarn build && node dist/steps/32-workflows/main.js",
+    "step:32:slack": "yarn build && node dist/steps/32-workflows/main.slack.js",
     "step:33": "yarn build && node dist/steps/33-agents-together/main.js",
+    "step:33:slack": "yarn build && node dist/steps/33-agents-together/main.slack.js",
     "step:34": "yarn build && node dist/steps/34-confirm-before-acting/main.js",
-    "step:35": "yarn build && node dist/steps/35-a-console/main.js",
-    "step:36": "yarn build && node dist/steps/36-many-at-once/main.js",
+    "step:34:slack": "yarn build && node dist/steps/34-confirm-before-acting/main.slack.js",
+    "step:36": "yarn build && node dist/steps/36-a-console/main.js",
+    "step:36:slack": "yarn build && node dist/steps/36-a-console/main.slack.js",
+    "step:37": "yarn build && node dist/steps/37-many-at-once/main.js",
+    "step:37:slack": "yarn build && node dist/steps/37-many-at-once/main.slack.js",
     "eval:16": "yarn build && node dist/steps/16-measure/eval.js",
     "eval:17": "yarn build && BASELINE=steps/16-measure/evals/report.json node dist/steps/17-improve-with-evidence/eval.js",
     "eval:18": "yarn build && node dist/steps/18-judge-the-answers/eval.js",
-    "eval:22": "yarn build && BASELINE=steps/17-improve-with-evidence/evals/report.json node dist/steps/22-model-per-job/eval.js",
-    "rehearse:30": "yarn build && node dist/steps/30-rehearse-before-release/rehearse.js"
+    "eval:22": "yarn build && BASELINE=steps/17-improve-with-evidence/evals/report.json node dist/steps/22-model-per-job/eval.js"
   },
   "dependencies": {
     "@3flows/connectors-slack": "0.2.0-next.12",

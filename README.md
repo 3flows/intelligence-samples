@@ -54,8 +54,8 @@ All steps run on `@3flows/intelligence@0.9.7` (with `@3flows/platform@0.9.6`).
 | **Part 9: Grow it** | |
 | [33-agents-together](support-desk/steps/33-agents-together) | `peers`, delegation, agent cards and discovery |
 | [34-confirm-before-acting](support-desk/steps/34-confirm-before-acting) | `requiresConfirmation`: a run that waits, `resume` and `stop` |
-| [35-a-console](support-desk/steps/35-a-console) | An agent over AG-UI, UI tools, tools over MCP |
-| [36-many-at-once](support-desk/steps/36-many-at-once) | `collection(...)`: concurrency, retries, a result per item |
+| [36-a-console](support-desk/steps/36-a-console) | An agent over AG-UI, UI tools, tools over MCP |
+| [37-many-at-once](support-desk/steps/37-many-at-once) | `collection(...)`: concurrency, retries, a result per item |
 
 **Tests need no model and no key.** Every step's test runs the step's real YAML with every AI replaced by a scripted
 provider ([`_shared/scripted-ai.ts`](support-desk/steps/_shared/scripted-ai.ts), [`_shared/offline.ts`](support-desk/steps/_shared/offline.ts)).

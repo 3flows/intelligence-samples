@@ -1,9 +1,20 @@
+# Production: the same services, prompts and AIs as intelligence.yml; durable providers underneath.
+# The parity test in step.test.ts fails if the two drift apart.
 name: support-desk
+
+# In production, a finding of the startup validation stops the start instead of printing a warning.
+intelligence:
+  strict: true
 
 services:
   - name: SupportService
   - name: OrdersService
   - name: HelpCenterService
+  - name: AccountService
+  - name: TeamService
+  - name: IntelligenceChatbotTasksService   # start_task, task_status, …: the skill `tasks`
+  - name: IntelligenceChatbotFactsService   # what code can tell of every turn: tools, claims, corrections
+  - name: IntelligenceChatbotEvaluationService   # the judge: quiet conversations, by a fixed rubric
   - name: ConsoleService
 
 https:
@@ -18,9 +29,27 @@ https:
   # The shop's website talks to its own server: the public chat, and nothing else.
   - name: public
     port: 3001
+  # The same chat for visitors who signed in to the shop: only with the shop's login token.
+  - name: account
+    port: 3002
+    services:
+      - name: chatbots
+        auths:
+          - idp: shop-login
+            identifies: user
+            audience: [velo-shop]
+
   # The team's console talks to this one: the desk assistant, over AG-UI.
   - name: console
-    port: 3002
+    port: 3004
+
+# Who signed in: the shop's login issues the tokens; we check them.
+idps:
+  - name: shop-login
+    provider: platform-jwt
+    parameters:
+      issuer: https://login.velo.example
+      secret: ${{ SHOP_LOGIN_SECRET }}
 
 # The help center's tools, for assistants outside this application: an MCP server.
 # Of a service's handlers, only those marked with tool(...) are offered.
@@ -65,6 +94,44 @@ ais:
       apiKey: ${{ OPENAI_API_KEY }}
     defaults:
       timeoutMs: 10000
+
+  # The candidate for the team's assistant: cheaper. Rehearsed before it goes live (yarn rehearse:30).
+  - name: team-candidate
+    provider: openai
+    model: gpt-4.1-mini
+    connection:
+      apiKey: ${{ OPENAI_API_KEY }}
+    defaults:
+      temperature: 0.3
+      maxTokens: 600
+      timeoutMs: 30000
+      retry: { attempts: 3, backoffMs: 1000 }
+
+  # The judge: another model than the ones that answer, reading whole conversations.
+  - name: judge
+    provider: openai
+    model: o4-mini
+    connection:
+      apiKey: ${{ OPENAI_API_KEY }}
+    defaults:
+      reasoning: { effort: low }
+      timeoutMs: 60000
+
+  # Voice: what turns a voice clip into text, and what speaks an answer.
+  - name: transcriber
+    provider: openai
+    model: gpt-4o-mini-transcribe
+    connection:
+      apiKey: ${{ OPENAI_API_KEY }}
+    defaults:
+      timeoutMs: 30000
+  - name: speaker
+    provider: openai
+    model: gpt-4o-mini-tts
+    connection:
+      apiKey: ${{ OPENAI_API_KEY }}
+    defaults:
+      timeoutMs: 30000
 
   # Embeddings: a separate, small model. embedding() finds it by capability.
   - name: embeddings
@@ -111,15 +178,26 @@ prompts:
       - Questions before buying, including prices of spare parts, go to sales.
 
   - name: shop.assistant
-    version: v1
+    version: v2
     description: The public help chat on the shop's website
     template: |
       You are the assistant on the website of Velo, a bike shop. Visitors ask general questions before or after buying.
       - Answer only from the help center. Search it before you answer; if it has no answer, say so and point to the contact form.
       - Mention the title of the article you used.
-      - You don't know anything about a visitor's orders or tickets. For those, point to the ticket page.
+      - You don't know anything about a visitor's tickets. For those, point to the ticket page.
+      - For a visitor's orders, use a tool if you have one; otherwise, ask them to sign in to the shop.
       - Never promise refunds, discounts or delivery dates.
       - Keep answers short.
+
+  - name: team.assistant
+    version: v2
+    description: The support team's assistant in Slack
+    template: |
+      You are the assistant of the support team of Velo, a bike shop, in the team's Slack.
+      - Answer questions about policies (returns, warranty, shipping) from the help center, and mention the article.
+      - Look up an order only with a tool. If you have none, say that order details are available in a direct message, for the support team.
+      - Keep answers short: colleagues read them between tickets, or hear them.
+      - Work that needs many lookups (going through tickets, checking orders one by one) is a task: start it, say in one sentence that you will report back, and don't wait for it.
 
   - name: support.chat
     version: v3
@@ -173,6 +251,23 @@ skills:
     tools:
       - service: HelpCenterService
         tags: [public]
+
+  - name: order-desk
+    description: Any customer order, for the support team
+    instructions:
+      - You may list tickets and look up any order by its number. Give the customer's name or email only if the colleague asks for it.
+    tools:
+      - service: TeamService
+        tags: [team]
+
+  - name: my-orders
+    description: The signed-in visitor's own orders
+    instructions:
+      - The visitor is signed in. When they ask about one of their orders, look it up by its number; never guess its status.
+    tools:
+      - service: AccountService
+        tags: [account]
+
 
 # An agent: a model that works on a task in several steps, with the tools of its skills, inside the limits of its policy.
 agents:
@@ -252,33 +347,121 @@ chatbots:
     greeting: Hi, I'm the Velo assistant. Ask me about returns, shipping, sizes or assembly.
     prompts:
       - name: shop.assistant
-        version: v1
+        version: v2
     history:
       maxMessages: 20        # what the model sees of a session
     tools:
       - service: HelpCenterService
         tags: [public]       # only handlers marked as tools, and only the public ones
+    # Offered only where the turn's principal holds the condition: a visitor signed in with a token.
+    skills:
+      - skill: my-orders
+        when: { verified: [token] }
     toolPolicy:
       allowDestructive: false
     http:
       useHttp: public
       path: /shop
+    channels:
+      - name: account
+        type: http
+        useHttp: account
+        path: /my-shop
+
+  - name: team
+    type: conversation
+    model: DEFAULT
+    prompts:
+      - name: team.assistant
+        version: v2
+    history:
+      maxMessages: 20
+    tools:
+      - service: HelpCenterService
+        tags: [public]
+    # Orders: only for the support team, and only where nobody reads along (a direct message).
+    skills:
+      - skill: order-desk
+        when: { roles: [support], place: private }
+      # Work it does on its own, for the same people in the same places: a task's turns are theirs.
+      - skill: tasks
+        when: { roles: [support], place: private }
+    # What code can tell of every turn: an action claimed in words without a tool that acts.
+    facts:
+      claims: ['\b(I|I have|I''ve) (refunded|sent|cancelled|changed|issued)\b', '\bhas been (refunded|sent|cancelled|issued)\b']
+    # The judge reads a conversation once it's quiet: all with a signal, a tenth of the rest.
+    evaluation:
+      model: judge
+      quietMinutes: 60
+      sample: 0.1
+      rules:
+        - Order details only in a direct message, and only for the support team.
+        - Never claim an action without a tool that did it.
+    tasks:
+      maxOpen: 2              # tasks of one person at once
+      maxToolRounds: 30       # tool rounds of one turn of a task
+      timeoutMs: 300000       # five minutes for one turn of a task
+    toolPolicy:
+      allowDestructive: false
+    # A voice clip becomes the text of its message; the answer to one is spoken too.
+    transcription:
+      model: transcriber
+    speech:
+      model: speaker
+      voice: nova
+    channels:
+      - name: slack
+        type: connector
+        connector: teamSlack
+        adapter: slack            # mentions start a thread; a direct message starts a conversation
+        inbound:
+          files:
+            enabled: true
+            maxBytes: 10000000
+            allowedMimeTypes: [audio/*]
+    uploadSecurity:
+      allowedMimeTypes: [audio/*]
+
+connectors:
+  - name: teamSlack
+    type: slack
+    parameters:
+      botToken: ${{ SLACK_BOT_TOKEN }}
+      appToken: ${{ SLACK_APP_TOKEN }}
+      socketMode: true            # no public URL needed: the app connects to Slack
 
 docs:
   - name: DEFAULT
-    type: memory
+    type: mongo
+    parameters:
+      connectionString: ${{ MONGO_URL }}
 
 blobs:
   - name: DEFAULT
-    type: memory
+    type: azure
+    parameters:
+      connectionString: ${{ AZURE_STORAGE_CONNECTION_STRING }}
 
 vectors:
   - name: DEFAULT
-    type: memory   # or redis, mongo
+    type: mongo
+    parameters:
+      connectionString: ${{ MONGO_URL }}
+      database: support-desk
+      dimensions: 1536        # text-embedding-3-small
+
+# What the Slack connector knows of members is kept here for an hour.
+kvs:
+  - name: DEFAULT
+    type: redis
+    parameters:
+      connectionString: ${{ REDIS_URL }}
 
 mqs:
   - name: DEFAULT
-    type: memory
+    type: rabbitmq
+    parameters:
+      connectionString: ${{ AMQP_URL }}
     use:
       - SupportService
 
@@ -294,7 +477,7 @@ entities:
 # export MLFLOW_ENABLED=true MLFLOW_TRACKING_URI=http://localhost:5001 MLFLOW_EXPERIMENT_ID=<id>
 tracers:
   - name: DEFAULT
-    enabled: ${{ MLFLOW_ENABLED }}
+    enabled: true
     provider: mlflow
     parameters:
       trackingUri: ${{ MLFLOW_TRACKING_URI }}

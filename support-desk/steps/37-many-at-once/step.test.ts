@@ -10,6 +10,11 @@ import './console.js';
 import './help-center.js';
 import './orders.js';
 import './services.js';
+// From step 28: the Slack connector, and its adapter for chatbot channels.
+import '@3flows/connectors-slack/register';
+import '@3flows/connectors-slack/intelligence';
+import './account.js';
+import './team.js';
 
 const settled = (id: string) => eventually(async () => { const t = await post(`${API}/getTicket`, { id }); return t.status !== 'new' && t; });
 const create = async (subject: string) => {
@@ -28,11 +33,11 @@ const newPolicy = (request: AIChatRequest) => {
     return triageScript()(request);
 };
 
-describe('Step 36: many at once', () => {
+describe('Step 37: many at once', () => {
     let ids: Record<string, string>;
 
     before(async () => {
-        await runOffline('./steps/36-many-at-once/intelligence.yml');
+        await runOffline('./steps/37-many-at-once/intelligence.yml');
         ScriptedAI.reset(triageScript());   // the old policy: everything is technical
         ids = {};
         for (const subject of ['Squeaking brake', 'Invoice missing', 'Loose saddle', 'Broken message', 'Invoice wrong']) ids[subject] = await create(subject);
