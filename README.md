@@ -48,13 +48,14 @@ All steps run on `@3flows/intelligence@0.9.7` (with `@3flows/platform@0.9.6`).
 | [27-who-a-turn-is-for](support-desk/steps/27-who-a-turn-is-for) | Who a turn is for: a signed-in channel, the principal of a turn, a skill that follows the person |
 | [28-in-slack-and-by-voice](support-desk/steps/28-in-slack-and-by-voice) | A connector channel (Slack), principals from a channel, a skill by role and place, transcription and speech |
 | [29-tasks](support-desk/steps/29-tasks) | The skill `tasks`: work a chatbot does on its own for the person, with progress, reported back where it was asked |
-| [30-skills-and-agents](support-desk/steps/30-skills-and-agents) | `skills` and `agents`: a case researcher that prepares a brief |
-| [31-workflows](support-desk/steps/31-workflows) | `workflow(...)`: the intake of a ticket, with a retry, a branch and a report |
+| [30-rehearse-before-release](support-desk/steps/30-rehearse-before-release) | Rehearsals: cases of conversations against the chatbot, by code and by the judge, two models compared; turn facts and the judge |
+| [31-skills-and-agents](support-desk/steps/31-skills-and-agents) | `skills` and `agents`: a case researcher that prepares a brief |
+| [32-workflows](support-desk/steps/32-workflows) | `workflow(...)`: the intake of a ticket, with a retry, a branch and a report |
 | **Part 9: Grow it** | |
-| [32-agents-together](support-desk/steps/32-agents-together) | `peers`, delegation, agent cards and discovery |
-| [33-confirm-before-acting](support-desk/steps/33-confirm-before-acting) | `requiresConfirmation`: a run that waits, `resume` and `stop` |
-| [34-a-console](support-desk/steps/34-a-console) | An agent over AG-UI, UI tools, tools over MCP |
-| [35-many-at-once](support-desk/steps/35-many-at-once) | `collection(...)`: concurrency, retries, a result per item |
+| [33-agents-together](support-desk/steps/33-agents-together) | `peers`, delegation, agent cards and discovery |
+| [34-confirm-before-acting](support-desk/steps/34-confirm-before-acting) | `requiresConfirmation`: a run that waits, `resume` and `stop` |
+| [35-a-console](support-desk/steps/35-a-console) | An agent over AG-UI, UI tools, tools over MCP |
+| [36-many-at-once](support-desk/steps/36-many-at-once) | `collection(...)`: concurrency, retries, a result per item |
 
 **Tests need no model and no key.** Every step's test runs the step's real YAML with every AI replaced by a scripted
 provider ([`_shared/scripted-ai.ts`](support-desk/steps/_shared/scripted-ai.ts), [`_shared/offline.ts`](support-desk/steps/_shared/offline.ts)).
@@ -69,6 +70,7 @@ Or a [local model](https://3flows.github.io/intelligence-docs/docs/guides/local-
 OPENAI_API_KEY=<key> yarn eval:16                      # triage, 30 tickets
 LOCAL_MODEL=qwen/qwen3-coder-next yarn eval:17         # after the improvements, compared with step 16
 LOCAL_MODEL=qwen/qwen3-coder-next yarn eval:18         # answers: retrieval, grounded, tone
+OPENAI_API_KEY=<key> yarn rehearse:30                  # the team's assistant: its model and a cheaper one, side by side
 ```
 
 `LOCAL_MODEL` runs every chat AI in LM Studio; see [`_shared/real.ts`](support-desk/steps/_shared/real.ts).

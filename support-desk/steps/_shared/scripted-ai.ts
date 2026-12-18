@@ -6,8 +6,8 @@ import {
     AITranscriptionRequestChain, AITranscriptionResponse
 } from '@3flows/intelligence';
 
-/** What the scripted model answers: text, a structured value, or a full response with tool calls. */
-export type Script = (request: AIChatRequest) => string | Record<string, unknown> | AIChatResponse;
+/** What the scripted model answers: text, a structured value, or a full response with tool calls. `ai` is the name in `ais`. */
+export type Script = (request: AIChatRequest, ai?: string) => string | Record<string, unknown> | AIChatResponse;
 
 @Register('scripted', 'ai')
 export class ScriptedAI extends AI {
@@ -51,7 +51,7 @@ export class ScriptedAI extends AI {
         const request = chain._request();
         // Copy: the tool loop keeps appending to the same messages array.
         ScriptedAI.requests.push({ ...request, messages: [...request.messages], ai: this.configuration.name });
-        const answer = ScriptedAI.script(request);
+        const answer = ScriptedAI.script(request, this.configuration.name);
         const usage = ScriptedAI.usage;
         if (typeof answer === 'string') return { text: answer, usage, model: this.configuration.model, provider: 'scripted' };
         if ('text' in answer || 'toolCalls' in answer) return { usage, ...answer } as AIChatResponse;
