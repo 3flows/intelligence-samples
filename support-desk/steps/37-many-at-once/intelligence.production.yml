@@ -15,6 +15,7 @@ services:
   - name: IntelligenceChatbotTasksService   # start_task, task_status, …: the skill `tasks`
   - name: IntelligenceChatbotFactsService   # what code can tell of every turn: tools, claims, corrections
   - name: IntelligenceChatbotEvaluationService   # the judge: quiet conversations, by a fixed rubric
+  - name: IntelligenceAgentService   # the agent API: where a skill group asks about the turn it works for
   - name: ConsoleService
 
 https:
@@ -38,10 +39,28 @@ https:
           - idp: shop-login
             identifies: user
             audience: [velo-shop]
-
   # The team's console talks to this one: the desk assistant, over AG-UI.
   - name: console
     port: 3004
+  # Only the skill groups reach this one: the agent API.
+  - name: cell
+    port: 3005
+    services:
+      - name: IntelligenceAgentService
+        basepath: /agent
+
+# Services elsewhere: the warehouse's skill group, by its JSON-RPC address.
+remotes:
+  - name: ShippingService
+    url: ${{ SHIPPING_GROUP_URL }}/shipping/.jsonrpc
+  - name: IntelligenceSkillsService
+    url: ${{ SHIPPING_GROUP_URL }}/skills/.jsonrpc
+
+# The turns of tools elsewhere: signed with the desk's private key, and where the agent API is.
+turns:
+  signingKey: ${{ TURNS_SIGNING_KEY }}
+  callback: ${{ AGENT_API_URL }}/agent/.jsonrpc
+
 
 # Who signed in: the shop's login issues the tokens; we check them.
 idps:
@@ -386,6 +405,14 @@ chatbots:
       # Work it does on its own, for the same people in the same places: a task's turns are theirs.
       - skill: tasks
         when: { roles: [support], place: private }
+      # From the warehouse's skill group: described by the group, its tools run there.
+      - skill: shipping
+        when: { roles: [support] }
+    # Where skills come from besides this process: the group, asked again once a minute.
+    skillSources:
+      - service: IntelligenceSkillsService
+        prefer: remote
+        refreshSeconds: 60
     # What code can tell of every turn: an action claimed in words without a tool that acts.
     facts:
       claims: ['\b(I|I have|I''ve) (refunded|sent|cancelled|changed|issued)\b', '\bhas been (refunded|sent|cancelled|issued)\b']
