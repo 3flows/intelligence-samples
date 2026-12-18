@@ -5,6 +5,19 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
+"@3flows/connectors-slack@npm:0.2.0-next.12":
+  version: 0.2.0-next.12
+  resolution: "@3flows/connectors-slack@npm:0.2.0-next.12::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%403flows%2Fconnectors-slack%2F0.2.0-next.12%2F0faeb3b6588900f19a1ff918d843d39e33c715be"
+  dependencies:
+    "@resvg/resvg-js": "npm:2.6.2"
+    dejavu-fonts-ttf: "npm:2.37.3"
+  peerDependencies:
+    "@3flows/intelligence": ">=0.9.5-next.2"
+    "@3flows/platform": ">=0.9.2-next.12"
+  checksum: 10c0/13de83219660fdee5fe5161853f244f46ebda404c0fd079589c82f91d8baedfc9fd5681baf1dd394e09b0c55d92138a64458dcab3bb1720f36fff907fccd7bb0
+  languageName: node
+  linkType: hard
+
 "@3flows/intelligence@npm:0.9.7":
   version: 0.9.7
   resolution: "@3flows/intelligence@npm:0.9.7::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%403flows%2Fintelligence%2F0.9.7%2F095753b1a52111beafbbe37ed2d372c02d2f8f25"
@@ -5408,6 +5421,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "support-desk@workspace:."
   dependencies:
+    "@3flows/connectors-slack": "npm:0.2.0-next.12"
     "@3flows/intelligence": "npm:0.9.7"
     "@3flows/platform": "npm:0.9.6"
     "@types/node": "npm:^24.0.0"

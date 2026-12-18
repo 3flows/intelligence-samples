@@ -2,7 +2,8 @@ import { Register } from '@3flows/platform';
 import {
     AI, AICapabilitiesConfiguration, AIChatRequest, AIChatRequestChain, AIChatResponse, AIConfiguration,
     AIEmbeddingRequestChain, AIEmbeddingResponse, AIModerationRequestChain, AIModerationResponse,
-    AIRerankerRequestChain, AIRerankResponse, AIStreamEvent
+    AIRerankerRequestChain, AIRerankResponse, AISpeechRequestChain, AISpeechResponse, AIStreamEvent,
+    AITranscriptionRequestChain, AITranscriptionResponse
 } from '@3flows/intelligence';
 
 /** What the scripted model answers: text, a structured value, or a full response with tool calls. */
@@ -16,11 +17,17 @@ export class ScriptedAI extends AI {
     static flagged: (text: string) => boolean = () => false;
     /** Every chat request, with the name of the AI (from `ais`) that received it. */
     static requests: Array<AIChatRequest & { ai: string }> = [];
+    /** What a recording says: the scripted transcript of a voice clip. */
+    static transcript: (fileName?: string) => string = () => 'scripted transcript';
+    /** Every text that was spoken. */
+    static spoken: string[] = [];
 
     static reset(script: Script = () => 'OK'): void {
         ScriptedAI.script = script;
         ScriptedAI.flagged = () => false;
         ScriptedAI.requests = [];
+        ScriptedAI.transcript = () => 'scripted transcript';
+        ScriptedAI.spoken = [];
     }
 
     initialise(configuration: AIConfiguration): AI {
@@ -34,6 +41,8 @@ export class ScriptedAI extends AI {
         if (model.includes('embedding')) return ['embedding'];
         if (model.includes('rerank')) return ['reranking'];
         if (model.includes('moderation')) return ['moderation'];
+        if (model.includes('transcribe')) return ['transcription'];
+        if (model.includes('tts')) return ['speech'];
         return ['chat', 'streaming', 'structured', 'tools'];
     }
 
@@ -60,6 +69,17 @@ export class ScriptedAI extends AI {
             }
             yield { type: 'done' as const, response };
         })();
+    }
+
+    protected async doTranscribe(chain: AITranscriptionRequestChain): Promise<AITranscriptionResponse> {
+        return { text: ScriptedAI.transcript(chain._request().fileName), model: this.configuration.model, provider: 'scripted' };
+    }
+
+    /** "Speaks" by returning the text as bytes: a test can read what would be heard. */
+    protected async doSpeech(chain: AISpeechRequestChain): Promise<AISpeechResponse> {
+        const { input } = chain._request();
+        ScriptedAI.spoken.push(input);
+        return { audio: Buffer.from(`spoken: ${input}`), mimeType: 'audio/mpeg', model: this.configuration.model, provider: 'scripted' };
     }
 
     /** A crude but deterministic embedding: letter frequencies. Similar words, similar vectors. */

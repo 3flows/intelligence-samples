@@ -46,13 +46,14 @@ All steps run on `@3flows/intelligence@0.9.7` (with `@3flows/platform@0.9.6`).
 | **Part 8: Give it a role** | |
 | [26-a-chatbot](support-desk/steps/26-a-chatbot) | `chatbots`: a public help chat with sessions, and `tool(...)` handlers |
 | [27-who-a-turn-is-for](support-desk/steps/27-who-a-turn-is-for) | Who a turn is for: a signed-in channel, the principal of a turn, a skill that follows the person |
-| [28-skills-and-agents](support-desk/steps/28-skills-and-agents) | `skills` and `agents`: a case researcher that prepares a brief |
-| [29-workflows](support-desk/steps/29-workflows) | `workflow(...)`: the intake of a ticket, with a retry, a branch and a report |
+| [28-in-slack-and-by-voice](support-desk/steps/28-in-slack-and-by-voice) | A connector channel (Slack), principals from a channel, a skill by role and place, transcription and speech |
+| [29-skills-and-agents](support-desk/steps/29-skills-and-agents) | `skills` and `agents`: a case researcher that prepares a brief |
+| [30-workflows](support-desk/steps/30-workflows) | `workflow(...)`: the intake of a ticket, with a retry, a branch and a report |
 | **Part 9: Grow it** | |
-| [30-agents-together](support-desk/steps/30-agents-together) | `peers`, delegation, agent cards and discovery |
-| [31-confirm-before-acting](support-desk/steps/31-confirm-before-acting) | `requiresConfirmation`: a run that waits, `resume` and `stop` |
-| [32-a-console](support-desk/steps/32-a-console) | An agent over AG-UI, UI tools, tools over MCP |
-| [33-many-at-once](support-desk/steps/33-many-at-once) | `collection(...)`: concurrency, retries, a result per item |
+| [31-agents-together](support-desk/steps/31-agents-together) | `peers`, delegation, agent cards and discovery |
+| [32-confirm-before-acting](support-desk/steps/32-confirm-before-acting) | `requiresConfirmation`: a run that waits, `resume` and `stop` |
+| [33-a-console](support-desk/steps/33-a-console) | An agent over AG-UI, UI tools, tools over MCP |
+| [34-many-at-once](support-desk/steps/34-many-at-once) | `collection(...)`: concurrency, retries, a result per item |
 
 **Tests need no model and no key.** Every step's test runs the step's real YAML with every AI replaced by a scripted
 provider ([`_shared/scripted-ai.ts`](support-desk/steps/_shared/scripted-ai.ts), [`_shared/offline.ts`](support-desk/steps/_shared/offline.ts)).
