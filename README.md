@@ -54,6 +54,7 @@ All steps run on `@3flows/intelligence@0.9.7` (with `@3flows/platform@0.9.6`).
 | **Part 9: Grow it** | |
 | [33-agents-together](support-desk/steps/33-agents-together) | `peers`, delegation, agent cards and discovery |
 | [34-confirm-before-acting](support-desk/steps/34-confirm-before-acting) | `requiresConfirmation`: a run that waits, `resume` and `stop` |
+| [35-skills-in-their-own-process](support-desk/steps/35-skills-in-their-own-process) | A skill group: skills described at runtime (`skillSources`), tools in another process with the turn signed along (`turns`) |
 | [36-a-console](support-desk/steps/36-a-console) | An agent over AG-UI, UI tools, tools over MCP |
 | [37-many-at-once](support-desk/steps/37-many-at-once) | `collection(...)`: concurrency, retries, a result per item |
 
