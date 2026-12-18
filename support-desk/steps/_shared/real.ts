@@ -15,7 +15,7 @@ export async function runReal(path: string): Promise<string[]> {
     const notes: string[] = [];
     await Intelligence.run({
         load: async () => {
-            const yaml = Configuration.parse(await readFile(path, 'utf8')).toJSON() as any;
+            const yaml = Configuration.parse(await readFile(path, 'utf8')).toRawJSON() as any;   // toJSON() would redact the secrets
             const local = process.env.LOCAL_MODEL;
             if (local) {
                 yaml.ais = (yaml.ais ?? []).map((ai: any) => {
