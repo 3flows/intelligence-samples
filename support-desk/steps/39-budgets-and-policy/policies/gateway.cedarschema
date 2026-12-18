@@ -1,0 +1,29 @@
+// What the gateway's policy talks about: who calls, which alias, which upstream.
+namespace Gateway {
+  entity Caller;        // an application without an identity (here: in one process)
+  entity Service;       // an application, by its workload identity
+  entity User;          // a person an application calls for
+  entity ModelAlias;
+  entity Upstream;
+
+  action "ai.chat" appliesTo {
+    principal: [Caller, Service, User],
+    resource: [ModelAlias],
+    context: { stream: Bool, tools: Bool }
+  };
+  action "ai.embed" appliesTo {
+    principal: [Caller, Service, User],
+    resource: [ModelAlias],
+    context: { stream: Bool, tools: Bool }
+  };
+  action "ai.rerank" appliesTo {
+    principal: [Caller, Service, User],
+    resource: [ModelAlias],
+    context: { stream: Bool, tools: Bool }
+  };
+  action "ai.pin-model" appliesTo {
+    principal: [Caller, Service, User],
+    resource: [Upstream],
+    context: { stream: Bool, tools: Bool }
+  };
+}

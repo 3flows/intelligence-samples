@@ -1,0 +1,23 @@
+# The warehouse team's skill group: a process of its own (yarn group:35).
+name: shipping-skills
+
+services:
+  - name: ShippingService
+  - name: IntelligenceSkillsService   # skills.describe: the skills of this process, with their versions
+    version: '1.0.0'
+
+# Only the desk's assistant reaches this server.
+https:
+  - name: group
+    port: 3010
+    services:
+      - name: ShippingService
+        basepath: /shipping
+      - name: IntelligenceSkillsService
+        basepath: /skills
+
+turns:
+  # The desk's public key: every call comes with the turn it belongs to, signed by the desk.
+  verifyKey: ${{ TURNS_VERIFY_KEY }}
+  # A tool call over HTTP without a valid envelope is refused. The envelope is the group's authentication.
+  required: true

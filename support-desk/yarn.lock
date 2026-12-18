@@ -890,6 +890,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@cedar-policy/cedar-wasm@npm:4.16.0":
+  version: 4.16.0
+  resolution: "@cedar-policy/cedar-wasm@npm:4.16.0"
+  checksum: 10c0/ce43e0c31be809c37b1b451edd90e3ec94543501ccb39aea94fd352221ef7af5acbcef74346b82bb811a0388c5d41681993721bcb7a79d2a3c3c128606a17b09
+  languageName: node
+  linkType: hard
+
 "@databricks/sdk-experimental@npm:0.18.0":
   version: 0.18.0
   resolution: "@databricks/sdk-experimental@npm:0.18.0"
@@ -5424,6 +5431,7 @@ __metadata:
     "@3flows/connectors-slack": "npm:0.2.0-next.12"
     "@3flows/intelligence": "npm:0.9.7"
     "@3flows/platform": "npm:0.9.6"
+    "@cedar-policy/cedar-wasm": "npm:4.16.0"
     "@types/node": "npm:^24.0.0"
     typescript: "npm:^6.0.3"
   languageName: unknown

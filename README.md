@@ -6,7 +6,7 @@ Runnable samples for [`@3flows/intelligence`](https://github.com/3flows/intellig
 
 ## Support desk
 
-The support desk of Velo, a small bike shop, in nine parts. Every step continues from the one before it.
+The support desk of Velo, a small bike shop, in ten parts. Every step continues from the one before it.
 All steps run on `@3flows/intelligence@0.9.7` (with `@3flows/platform@0.9.6`).
 
 | Step | Concept |
@@ -57,6 +57,10 @@ All steps run on `@3flows/intelligence@0.9.7` (with `@3flows/platform@0.9.6`).
 | [35-skills-in-their-own-process](support-desk/steps/35-skills-in-their-own-process) | A skill group: skills described at runtime (`skillSources`), tools in another process with the turn signed along (`turns`) |
 | [36-a-console](support-desk/steps/36-a-console) | An agent over AG-UI, UI tools, tools over MCP |
 | [37-many-at-once](support-desk/steps/37-many-at-once) | `collection(...)`: concurrency, retries, a result per item |
+| **Part 10: Govern it** | |
+| [38-one-gateway](support-desk/steps/38-one-gateway) | An AI gateway: aliases, fallback, prices, records; the desk's AIs as gateway clients |
+| [39-budgets-and-policy](support-desk/steps/39-budgets-and-policy) | A Cedar policy before every request, constraints, budgets that downgrade or refuse |
+| [40-a-record-of-every-call](support-desk/steps/40-a-record-of-every-call) | Redacted records with retention, an append-only journal, `redact` and `audit` obligations |
 
 **Tests need no model and no key.** Every step's test runs the step's real YAML with every AI replaced by a scripted
 provider ([`_shared/scripted-ai.ts`](support-desk/steps/_shared/scripted-ai.ts), [`_shared/offline.ts`](support-desk/steps/_shared/offline.ts)).

@@ -1,0 +1,138 @@
+# Velo's AI gateway: one place for every model the shop's applications use (yarn gateway:38).
+# The provider keys are here, and only here. Applications ask for an alias; the gateway picks the model.
+name: velo-ai-gateway
+
+https:
+  - name: internal
+    port: 3020
+
+# The upstreams: ordinary AIs, with their keys. Applications never see them.
+ais:
+  - name: openai-large
+    provider: openai
+    model: gpt-4.1
+    connection: { apiKey: '${{ OPENAI_API_KEY }}' }
+    defaults: { timeoutMs: 30000, retry: { attempts: 2, backoffMs: 1000 } }
+  - name: openai-mini
+    provider: openai
+    model: gpt-4.1-mini
+    connection: { apiKey: '${{ OPENAI_API_KEY }}' }
+    defaults: { timeoutMs: 30000, retry: { attempts: 2, backoffMs: 1000 } }
+  - name: openai-nano
+    provider: openai
+    model: gpt-4.1-nano
+    connection: { apiKey: '${{ OPENAI_API_KEY }}' }
+    defaults: { timeoutMs: 20000, retry: { attempts: 2, backoffMs: 1000 } }
+  - name: openai-reasoning
+    provider: openai
+    model: o4-mini
+    connection: { apiKey: '${{ OPENAI_API_KEY }}' }
+    defaults: { timeoutMs: 60000 }
+  # When OpenAI has a bad minute, `smart` falls back to Anthropic.
+  - name: anthropic-sonnet
+    provider: anthropic
+    model: claude-sonnet-4
+    connection: { apiKey: '${{ ANTHROPIC_API_KEY }}' }
+    defaults: { timeoutMs: 30000 }
+  - name: openai-embeddings
+    provider: openai
+    model: text-embedding-3-small
+    connection: { apiKey: '${{ OPENAI_API_KEY }}' }
+    defaults: { timeoutMs: 10000 }
+  - name: jina-reranker
+    provider: openai-compatible
+    model: jina-reranker-v2-base-multilingual
+    connection: { baseUrl: https://api.jina.ai/v1, apiKey: '${{ JINA_API_KEY }}' }
+    capabilities: { chat: false, streaming: false, structured: false, tools: false, reranking: true }
+    defaults: { timeoutMs: 10000 }
+
+# The gateway's policy: Cedar, asked before every request.
+policies:
+  - name: ai-gateway
+    type: cedar
+    path: ./steps/40-a-record-of-every-call/policies/gateway.cedar
+    schema: ./steps/40-a-record-of-every-call/policies/gateway.cedarschema
+    namespace: Gateway
+    types:
+      anonymous: Gateway::Caller
+      service: Gateway::Service
+      user: Gateway::User
+      model-alias: Gateway::ModelAlias
+      upstream: Gateway::Upstream
+
+gateways:
+  - name: velo
+    http: { useHttp: internal, path: /ai-gateway }
+    policy: ai-gateway
+    config:
+      currency: EUR
+      # What applications ask for: a name for a kind of model, and the models that may answer it, in order.
+      aliases:
+        smart:
+          description: Replies and conversations
+          candidates:
+            - { upstream: openai-large, priority: 0 }
+            - { upstream: anthropic-sonnet, priority: 1 }   # the fallback
+        mini:
+          description: Cheaper conversations
+          candidates:
+            - { upstream: openai-mini }
+        fast:
+          description: Triage, checks and judges of one reply
+          candidates:
+            - { upstream: openai-nano }
+        reasoning:
+          description: Reading a whole conversation against rules
+          candidates:
+            - { upstream: openai-reasoning }
+        vectors:
+          candidates:
+            - { upstream: openai-embeddings }
+        ranking:
+          candidates:
+            - { upstream: jina-reranker }
+      # Per million tokens, in EUR. What a call cost is in every answer, and in the records.
+      pricing:
+        openai-large: { input: 1.85, output: 7.40 }
+        openai-mini: { input: 0.37, output: 1.48 }
+        openai-nano: { input: 0.09, output: 0.37 }
+        openai-reasoning: { input: 1.02, output: 4.07 }
+        anthropic-sonnet: { input: 2.78, output: 13.88 }
+        openai-embeddings: { input: 0.02, output: 0 }
+        jina-reranker: { input: 0.02, output: 0 }
+      # What may be spent, in EUR. A budget counts every request it applies to.
+      budgets:
+        # The best model for replies, up to a limit a day; after it, replies come from `mini` until midnight (UTC).
+        - name: smart-day
+          period: day
+          limit: 20
+          aliases: [smart]
+          onExceeded: downgrade
+          downgradeTo: mini
+        # Everything together, a month: beyond it, requests are refused (429, with Retry-After).
+        - name: velo-month
+          period: month
+          limit: 600
+    # A record of every request: who, which alias, which model, tokens, cost, what the policy did.
+    recording:
+      content: redacted          # off | metadata | redacted | full: here the messages, redacted
+      retention: 30d             # then the record is removed
+      journal: gateway-audit     # and every request in the journal, without content
+
+# Append-only and tamper-evident: an entry can't be changed or removed without it being found.
+journals:
+  - name: gateway-audit
+    store: { type: memory }      # production: mongo, with a store user that may insert and find only
+    checkpoint:
+      every: 60s
+      signers:
+        - { type: key, key: '${{ JOURNAL_CHECKPOINT_KEY }}' }
+    producers: { require: false } # production: the gateway signs what it writes
+
+docs:
+  - name: DEFAULT
+    type: memory
+
+kvs:
+  - name: DEFAULT
+    type: memory

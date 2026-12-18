@@ -57,6 +57,15 @@
     "step:36:slack": "yarn build && node dist/steps/36-a-console/main.slack.js",
     "step:37": "yarn build && node dist/steps/37-many-at-once/main.js",
     "step:37:slack": "yarn build && node dist/steps/37-many-at-once/main.slack.js",
+    "step:38": "yarn build && node dist/steps/38-one-gateway/main.js",
+    "step:38:slack": "yarn build && node dist/steps/38-one-gateway/main.slack.js",
+    "gateway:38": "yarn build && node dist/steps/38-one-gateway/gateway.js",
+    "step:39": "yarn build && node dist/steps/39-budgets-and-policy/main.js",
+    "step:39:slack": "yarn build && node dist/steps/39-budgets-and-policy/main.slack.js",
+    "gateway:39": "yarn build && node dist/steps/39-budgets-and-policy/gateway.js",
+    "step:40": "yarn build && node dist/steps/40-a-record-of-every-call/main.js",
+    "step:40:slack": "yarn build && node dist/steps/40-a-record-of-every-call/main.slack.js",
+    "gateway:40": "yarn build && node dist/steps/40-a-record-of-every-call/gateway.js",
     "eval:16": "yarn build && node dist/steps/16-measure/eval.js",
     "eval:17": "yarn build && BASELINE=steps/16-measure/evals/report.json node dist/steps/17-improve-with-evidence/eval.js",
     "eval:18": "yarn build && node dist/steps/18-judge-the-answers/eval.js",
@@ -65,7 +74,8 @@
   "dependencies": {
     "@3flows/connectors-slack": "0.2.0-next.12",
     "@3flows/intelligence": "0.9.7",
-    "@3flows/platform": "0.9.6"
+    "@3flows/platform": "0.9.6",
+    "@cedar-policy/cedar-wasm": "4.16.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

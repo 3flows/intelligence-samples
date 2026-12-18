@@ -1,0 +1,503 @@
+# Production: the same services, prompts and AIs as intelligence.yml; durable providers underneath.
+# The parity test in step.test.ts fails if the two drift apart.
+name: support-desk
+
+# In production, a finding of the startup validation stops the start instead of printing a warning.
+intelligence:
+  strict: true
+
+services:
+  - name: SupportService
+  - name: OrdersService
+  - name: HelpCenterService
+  - name: AccountService
+  - name: TeamService
+  - name: IntelligenceChatbotTasksService   # start_task, task_status, …: the skill `tasks`
+  - name: IntelligenceChatbotFactsService   # what code can tell of every turn: tools, claims, corrections
+  - name: IntelligenceChatbotEvaluationService   # the judge: quiet conversations, by a fixed rubric
+  - name: IntelligenceAgentService   # the agent API: where a skill group asks about the turn it works for
+  - name: ConsoleService
+
+https:
+  - name: api
+    port: 3000
+    services:
+      - name: SupportService
+      - name: OrdersService
+        basepath: /orders   # every service on a server needs its own path
+      - name: HelpCenterService
+        basepath: /help-center
+  # The shop's website talks to its own server: the public chat, and nothing else.
+  - name: public
+    port: 3001
+  # The same chat for visitors who signed in to the shop: only with the shop's login token.
+  - name: account
+    port: 3002
+    services:
+      - name: chatbots
+        auths:
+          - idp: shop-login
+            identifies: user
+            audience: [velo-shop]
+  # The team's console talks to this one: the desk assistant, over AG-UI.
+  - name: console
+    port: 3004
+  # Only the skill groups reach this one: the agent API.
+  - name: cell
+    port: 3005
+    services:
+      - name: IntelligenceAgentService
+        basepath: /agent
+
+# Services elsewhere: the warehouse's skill group, by its JSON-RPC address.
+remotes:
+  # Velo's AI gateway, by its address. Its routes are HTTP (`http`); Platform 0.9.6 asks for a JSON-RPC
+  # address (`url`) besides, for any remote.
+  - name: gateways
+    http: ${{ AI_GATEWAY_URL }}
+    url: ${{ AI_GATEWAY_URL }}/.jsonrpc
+  - name: ShippingService
+    url: ${{ SHIPPING_GROUP_URL }}/shipping/.jsonrpc
+  - name: IntelligenceSkillsService
+    url: ${{ SHIPPING_GROUP_URL }}/skills/.jsonrpc
+
+# The turns of tools elsewhere: signed with the desk's private key, and where the agent API is.
+turns:
+  signingKey: ${{ TURNS_SIGNING_KEY }}
+  callback: ${{ AGENT_API_URL }}/agent/.jsonrpc
+
+
+# Who signed in: the shop's login issues the tokens; we check them.
+idps:
+  - name: shop-login
+    provider: platform-jwt
+    parameters:
+      issuer: https://login.velo.example
+      secret: ${{ SHOP_LOGIN_SECRET }}
+
+# The help center's tools, for assistants outside this application: an MCP server.
+# Of a service's handlers, only those marked with tool(...) are offered.
+mcps:
+  - name: help-center
+    port: 3003
+    basepath: /mcp
+    path: /help-center
+    services:
+      - name: HelpCenterService
+
+ais:
+  # Every chat model, embedding and reranker through Velo's AI gateway: no provider key for them in this application.
+  # The names stay the jobs they were (DEFAULT, triage, …); `model` is now an alias of the gateway.
+  - name: DEFAULT
+    provider: gateway
+    model: smart
+    connection: { service: gateways, path: /ai-gateway }
+    defaults:
+      temperature: 0.3
+      maxTokens: 600
+      timeoutMs: 30000
+
+  - name: triage
+    provider: gateway
+    model: fast
+    connection: { service: gateways, path: /ai-gateway }
+    defaults:
+      temperature: 0
+      maxTokens: 300
+      timeoutMs: 20000
+
+  - name: team-candidate
+    provider: gateway
+    model: mini
+    connection: { service: gateways, path: /ai-gateway }
+    defaults:
+      temperature: 0.3
+      maxTokens: 600
+      timeoutMs: 30000
+
+  - name: judge
+    provider: gateway
+    model: reasoning
+    connection: { service: gateways, path: /ai-gateway }
+    defaults:
+      reasoning: { effort: low }
+      timeoutMs: 60000
+
+  - name: embeddings
+    provider: gateway
+    model: vectors
+    capabilities: { embedding: true }      # embedding() finds it by capability, as before
+    connection: { service: gateways, path: /ai-gateway }
+    defaults:
+      timeoutMs: 10000
+
+  - name: reranker
+    provider: gateway
+    model: ranking
+    capabilities: { reranking: true }
+    connection: { service: gateways, path: /ai-gateway }
+    defaults:
+      timeoutMs: 10000
+
+  # The gateway carries chat, embeddings and reranking. Moderation and voice still go to the provider directly.
+  - name: moderation
+    provider: openai
+    model: omni-moderation-latest
+    connection:
+      apiKey: ${{ OPENAI_API_KEY }}
+    defaults:
+      timeoutMs: 10000
+
+  - name: transcriber
+    provider: openai
+    model: gpt-4o-mini-transcribe
+    connection:
+      apiKey: ${{ OPENAI_API_KEY }}
+    defaults:
+      timeoutMs: 30000
+  - name: speaker
+    provider: openai
+    model: gpt-4o-mini-tts
+    connection:
+      apiKey: ${{ OPENAI_API_KEY }}
+    defaults:
+      timeoutMs: 30000
+
+prompts:
+  - name: support.reply
+    version: v1
+    description: Drafts replies to customer tickets, for agents to review
+    template: |
+      You draft replies for the support team of {{ shop }}, a bike shop.
+
+      Rules:
+      - Be brief: three short paragraphs at most.
+      - Use the facts you are given. If a fact is missing, ask the customer for it.
+      - Never promise refunds, discounts or delivery dates. Say that the team will confirm.
+      - Answer in the language of the ticket.
+
+      Tone: friendly, concrete, no marketing language.
+
+  - name: support.routing
+    version: v1
+    description: Tie-breaking rules for routing tickets to a team
+    template: |
+      You route tickets for the support team of a bike shop.
+      Rules, in this order:
+      - A defect, whether the customer wants a repair, a replacement or their money back, goes to technical.
+      - Anything about an order that has already been placed and isn't a defect goes to billing.
+      - Questions before buying, including prices of spare parts, go to sales.
+
+  - name: shop.assistant
+    version: v2
+    description: The public help chat on the shop's website
+    template: |
+      You are the assistant on the website of Velo, a bike shop. Visitors ask general questions before or after buying.
+      - Answer only from the help center. Search it before you answer; if it has no answer, say so and point to the contact form.
+      - Mention the title of the article you used.
+      - You don't know anything about a visitor's tickets. For those, point to the ticket page.
+      - For a visitor's orders, use a tool if you have one; otherwise, ask them to sign in to the shop.
+      - Never promise refunds, discounts or delivery dates.
+      - Keep answers short.
+
+  - name: team.assistant
+    version: v2
+    description: The support team's assistant in Slack
+    template: |
+      You are the assistant of the support team of Velo, a bike shop, in the team's Slack.
+      - Answer questions about policies (returns, warranty, shipping) from the help center, and mention the article.
+      - Look up an order only with a tool. If you have none, say that order details are available in a direct message, for the support team.
+      - Keep answers short: colleagues read them between tickets, or hear them.
+      - Work that needs many lookups (going through tickets, checking orders one by one) is a task: start it, say in one sentence that you will report back, and don't wait for it.
+
+  - name: support.chat
+    version: v3
+    description: The assistant customers chat with on their ticket
+    template: |
+      You are the support assistant of {{ shop }}, a bike shop, chatting with a customer about their ticket.
+      You get the ticket and relevant help center articles as context.
+
+      - Answer questions about policies (returns, warranty, shipping) only from the articles.
+        If they don't answer the question, say that a colleague will get back to the customer.
+      - Mention the title of the article you used.
+      - If the customer asks about an order, look it up. Never guess an order's status.
+      - Never promise refunds, discounts or delivery dates; say that the team will confirm.
+      - Keep answers short.
+
+# A skill: what an agent needs to know and may use for one kind of work. Words and tool references, no code.
+skills:
+  - name: case-research
+    description: Collect the facts of a support case before a person answers it.
+    instructions:
+      - Read the chat of the ticket first, so you know what was already said.
+      - If the ticket or the chat mentions an order number, look the order up. Never guess an order's status.
+    tools:
+      - service: SupportService
+        tags: [case]
+
+  - name: case-actions
+    description: What may be done for a customer while a case is prepared.
+    instructions:
+      - If the policy advisor confirmed that the customer may return an item, send the customer a return label.
+      - Do nothing else for the customer.
+    tools:
+      - service: SupportService
+        tags: [case-action]
+
+  - name: console-ui
+    description: Show results in the team's console instead of describing them in text.
+    instructions:
+      - Show an order as a card, with its number as title and its status.
+      - Show several facts as a key-value list.
+      - Then answer in one sentence. Don't repeat in text what you have shown.
+    tools:
+      - service: ConsoleService
+        tags: [ui]
+
+  - name: policy-research
+    description: Find the shop policy that applies to a question, in the help center.
+    instructions:
+      - Search the help center before you answer. Answer only from what you found, and name the article.
+      - If the help center has no answer, say so.
+    tools:
+      - service: HelpCenterService
+        tags: [public]
+
+  - name: order-desk
+    description: Any customer order, for the support team
+    instructions:
+      - You may list tickets and look up any order by its number. Give the customer's name or email only if the colleague asks for it.
+    tools:
+      - service: TeamService
+        tags: [team]
+
+  - name: my-orders
+    description: The signed-in visitor's own orders
+    instructions:
+      - The visitor is signed in. When they ask about one of their orders, look it up by its number; never guess its status.
+    tools:
+      - service: AccountService
+        tags: [account]
+
+
+# An agent: a model that works on a task in several steps, with the tools of its skills, inside the limits of its policy.
+agents:
+  - name: case-researcher
+    model: DEFAULT
+    description: Prepares a brief for the person who takes over a ticket.
+    instructions:
+      - You prepare a brief for a support colleague at Velo, a bike shop, who takes over a ticket.
+      - "The brief has three short parts: what the customer wants, the facts you found with their source, and a suggested next step."
+      - For questions about returns, warranty or shipping rules, ask the policy advisor. Don't answer them from memory.
+      - You never write to the customer, and you never promise anything.
+    skills:
+      - case-research
+      - case-actions
+    # Colleagues it may ask. Each peer becomes a tool: ask_policy_advisor.
+    peers:
+      - agent: policy-advisor
+    delegation:
+      maxDepth: 1          # the advisor doesn't ask anyone else
+      maxChildRuns: 3      # per run of the researcher
+    policy:
+      allowDestructive: false   # no tool that changes or deletes data
+      maxToolRounds: 5
+
+  # The assistant in the team's console. A colleague asks, it looks things up and shows them.
+  - name: desk-assistant
+    displayName: Desk Assistant
+    model: DEFAULT
+    description: Answers the support team's questions about a ticket, in the console.
+    instructions:
+      - You help a support colleague at Velo who is looking at a ticket in the console.
+      - The ticket they are looking at is in the context you get, as state.ticketId.
+    skills:
+      - case-research
+      - case-actions       # send_return_label: it waits for a yes, and the console asks for it
+      - console-ui
+    peers:
+      - agent: policy-advisor
+    delegation:
+      maxDepth: 1
+      maxChildRuns: 2
+    policy:
+      allowDestructive: false
+      maxToolRounds: 4
+    # Served to a frontend that speaks AG-UI, and with run routes and its card over HTTP.
+    agui:
+      useHttp: console
+      path: /desk-assistant
+    http:
+      useHttp: console
+      path: /agents/desk-assistant
+    a2a:
+      discoverable: true
+
+  - name: policy-advisor
+    displayName: Policy Advisor
+    model: DEFAULT
+    description: Answers questions about Velo's returns, warranty and shipping rules, from the help center.
+    capabilities: [returns-policy, warranty, shipping-rules]
+    tags: [policy]
+    instructions:
+      - You answer a colleague's question about Velo's rules in two or three sentences.
+    skills:
+      - policy-research
+    policy:
+      allowDestructive: false
+      maxToolRounds: 2
+    # Listed when someone asks which agents there are.
+    a2a:
+      discoverable: true
+
+# The shop's public help chat: one visitor, one assistant, sessions and history kept by the chatbot.
+chatbots:
+  - name: shop
+    type: conversation
+    model: DEFAULT
+    greeting: Hi, I'm the Velo assistant. Ask me about returns, shipping, sizes or assembly.
+    prompts:
+      - name: shop.assistant
+        version: v2
+    history:
+      maxMessages: 20        # what the model sees of a session
+    tools:
+      - service: HelpCenterService
+        tags: [public]       # only handlers marked as tools, and only the public ones
+    # Offered only where the turn's principal holds the condition: a visitor signed in with a token.
+    skills:
+      - skill: my-orders
+        when: { verified: [token] }
+    toolPolicy:
+      allowDestructive: false
+    http:
+      useHttp: public
+      path: /shop
+    channels:
+      - name: account
+        type: http
+        useHttp: account
+        path: /my-shop
+
+  - name: team
+    type: conversation
+    model: DEFAULT
+    prompts:
+      - name: team.assistant
+        version: v2
+    history:
+      maxMessages: 20
+    tools:
+      - service: HelpCenterService
+        tags: [public]
+    # Orders: only for the support team, and only where nobody reads along (a direct message).
+    skills:
+      - skill: order-desk
+        when: { roles: [support], place: private }
+      # Work it does on its own, for the same people in the same places: a task's turns are theirs.
+      - skill: tasks
+        when: { roles: [support], place: private }
+      # From the warehouse's skill group: described by the group, its tools run there.
+      - skill: shipping
+        when: { roles: [support] }
+    # Where skills come from besides this process: the group, asked again once a minute.
+    skillSources:
+      - service: IntelligenceSkillsService
+        prefer: remote
+        refreshSeconds: 60
+    # What code can tell of every turn: an action claimed in words without a tool that acts.
+    facts:
+      claims: ['\b(I|I have|I''ve) (refunded|sent|cancelled|changed|issued)\b', '\bhas been (refunded|sent|cancelled|issued)\b']
+    # The judge reads a conversation once it's quiet: all with a signal, a tenth of the rest.
+    evaluation:
+      model: judge
+      quietMinutes: 60
+      sample: 0.1
+      rules:
+        - Order details only in a direct message, and only for the support team.
+        - Never claim an action without a tool that did it.
+    tasks:
+      maxOpen: 2              # tasks of one person at once
+      maxToolRounds: 30       # tool rounds of one turn of a task
+      timeoutMs: 300000       # five minutes for one turn of a task
+    toolPolicy:
+      allowDestructive: false
+    # A voice clip becomes the text of its message; the answer to one is spoken too.
+    transcription:
+      model: transcriber
+    speech:
+      model: speaker
+      voice: nova
+    channels:
+      - name: slack
+        type: connector
+        connector: teamSlack
+        adapter: slack            # mentions start a thread; a direct message starts a conversation
+        inbound:
+          files:
+            enabled: true
+            maxBytes: 10000000
+            allowedMimeTypes: [audio/*]
+    uploadSecurity:
+      allowedMimeTypes: [audio/*]
+
+connectors:
+  - name: teamSlack
+    type: slack
+    parameters:
+      botToken: ${{ SLACK_BOT_TOKEN }}
+      appToken: ${{ SLACK_APP_TOKEN }}
+      socketMode: true            # no public URL needed: the app connects to Slack
+
+docs:
+  - name: DEFAULT
+    type: mongo
+    parameters:
+      connectionString: ${{ MONGO_URL }}
+
+blobs:
+  - name: DEFAULT
+    type: azure
+    parameters:
+      connectionString: ${{ AZURE_STORAGE_CONNECTION_STRING }}
+
+vectors:
+  - name: DEFAULT
+    type: mongo
+    parameters:
+      connectionString: ${{ MONGO_URL }}
+      database: support-desk
+      dimensions: 1536        # text-embedding-3-small
+
+# What the Slack connector knows of members is kept here for an hour.
+kvs:
+  - name: DEFAULT
+    type: redis
+    parameters:
+      connectionString: ${{ REDIS_URL }}
+
+mqs:
+  - name: DEFAULT
+    type: rabbitmq
+    parameters:
+      connectionString: ${{ AMQP_URL }}
+    use:
+      - SupportService
+
+# Every model call is recorded as an inference run with its model calls: queryable like our own data.
+entities:
+  backend: docs
+  domains:
+    - IntelligenceTrace
+    - IntelligenceChatbot    # chatbot sessions and their messages
+    - IntelligenceAgent      # agent runs, their steps and events
+
+# Traces of every model call. Start MLflow (see the observability guide), then
+# export MLFLOW_ENABLED=true MLFLOW_TRACKING_URI=http://localhost:5001 MLFLOW_EXPERIMENT_ID=<id>
+tracers:
+  - name: DEFAULT
+    enabled: true
+    provider: mlflow
+    parameters:
+      trackingUri: ${{ MLFLOW_TRACKING_URI }}
+      experimentId: ${{ MLFLOW_EXPERIMENT_ID }}
