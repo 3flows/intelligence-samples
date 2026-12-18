@@ -178,8 +178,9 @@ describe('Step 27: who a turn is for', () => {
         const grace = signIn('user-grace', 'grace@example.com');
 
         const response = await postAs(grace, `${MY_SHOP}/conversation/${encodeURIComponent(session)}`, { message: 'Hi' });
-        // Refused, and no model is asked. (0.9.7 answers 500 here; from 0.9.8 it's a 404.)
-        assert.ok(response.status >= 400, `status ${response.status}`);
+        // Someone else's session doesn't exist for her: a 404, as for none, and no model is asked.
+        assert.equal(response.status, 404);
+        assert.equal(response.body.code, 'CHATBOT_SESSION_NOT_FOUND');
         assert.equal(ScriptedAI.requests.length, 0);
     });
 

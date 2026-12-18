@@ -5,9 +5,9 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
-"@3flows/intelligence@npm:0.9.7":
-  version: 0.9.7
-  resolution: "@3flows/intelligence@npm:0.9.7::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%403flows%2Fintelligence%2F0.9.7%2F095753b1a52111beafbbe37ed2d372c02d2f8f25"
+"@3flows/intelligence@npm:0.9.8":
+  version: 0.9.8
+  resolution: "@3flows/intelligence@npm:0.9.8::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%403flows%2Fintelligence%2F0.9.8%2F229cc1422517188fc4aba19d7aec57b4260ee166"
   dependencies:
     "@3flows/platform": "npm:0.9.6"
     "@azure/identity": "npm:^4.14.1"
@@ -16,7 +16,7 @@ __metadata:
     "@resvg/resvg-js": "npm:2.6.2"
     "@viz-js/viz": "npm:^3"
     dejavu-fonts-ttf: "npm:2.37.3"
-  checksum: 10c0/1aeff974919d5c4a62bf36aaba75ba2395cb3272bb65cda3e72800f4115b2ebef1544f4fc799d02c7df1154720cd835f1d512d5c34eb25fa3cfaa5ec591f4585
+  checksum: 10c0/35db0c44c8fee31303335e09aa8bc20bf1596fe224e02e6602d9404b4ca4de0bfd78a33af42b4c47202cfbbb86508722f0180e434bbabfabac0a74d3eb185806
   languageName: node
   linkType: hard
 
@@ -4325,7 +4325,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "my-intelligence-app@workspace:."
   dependencies:
-    "@3flows/intelligence": "npm:0.9.7"
+    "@3flows/intelligence": "npm:0.9.8"
     "@3flows/platform": "npm:0.9.6"
     "@types/node": "npm:^24.0.0"
     typescript: "npm:^6.0.3"

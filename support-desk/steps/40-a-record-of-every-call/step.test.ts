@@ -52,12 +52,12 @@ describe('Step 40: a record of every call', () => {
         assert.ok(record.policy.applied.some((applied: string) => applied.startsWith('redacted:')));
     });
 
-    test('the record keeps the request redacted, and goes after 30 days', async () => {
+    test('the record keeps the request as the model got it, redacted, and goes after 30 days', async () => {
         const record = (await gatewayRecords()).filter((entry) => entry.alias === 'smart').at(-1)!;
 
-        // The instructions and tools as the model got them. (The question itself is in the record from 0.9.8 on;
-        // 0.9.7 records a request's messages, not its inputs.)
+        // The request as the model got it: the instructions, and the question, redacted.
         assert.match(JSON.stringify(record.content), /support assistant of Velo/);
+        assert.match(JSON.stringify(record.content), /Write to \[redacted:email\] or call \[redacted:phone\]/);
         assert.doesNotMatch(JSON.stringify(record.content), /ada\.lovelace@example\.com/);
         assert.ok(Math.abs(record.expiresAt - Date.parse(record.at) - 30 * DAY) < 1000);   // from when it was written
     });
