@@ -4,6 +4,7 @@ In a direct message, a colleague of the support team asks for work that takes ma
 
 ```sh
 node --test dist/steps/29-tasks/step.test.js
+SLACK_BOT_TOKEN=xoxb-… SLACK_APP_TOKEN=xapp-… SUPPORT_TEAM=you@your-company.com TEAM_DOMAIN=your-company.com yarn step:29:slack
 ```
 
 Tutorial: https://3flows.github.io/intelligence-docs/docs/tutorial/tasks

@@ -38,6 +38,7 @@
     "step:28": "yarn build && node dist/steps/28-in-slack-and-by-voice/main.js",
     "step:28:slack": "yarn build && node dist/steps/28-in-slack-and-by-voice/main.slack.js",
     "step:29": "yarn build && node dist/steps/29-tasks/main.js",
+    "step:29:slack": "yarn build && node dist/steps/29-tasks/main.slack.js",
     "step:30": "yarn build && node dist/steps/30-skills-and-agents/main.js",
     "step:31": "yarn build && node dist/steps/31-workflows/main.js",
     "step:32": "yarn build && node dist/steps/32-agents-together/main.js",
