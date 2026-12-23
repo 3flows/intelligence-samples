@@ -30,44 +30,51 @@ function toPassage(hit: { id: string; text: string; metadata?: Record<string, st
 
 @Register()
 export class HelpCenterService extends IntelligenceService {
-    handlers = () => [
-        handler('importArticles', t.object({ articles: t.array(Article) }), t.object({ passages: t.number() }), async ({ articles }, trigger) => {
-            const passages = articles.flatMap(passagesOf);
-            await trigger.context.vector().index('help-center')
-                .documents(passages.map(({ id, articleId, title, text }) => ({
-                    id,
-                    text: `${title}\n${text}`,   // the title gives every passage its context
-                    metadata: { articleId, title }
-                })))
-                .embedding(embedder(trigger.context))
-                .put();
-            await trigger.ok({ passages: passages.length });
-        }),
-
-        // A tool is a handler with a description for the model. Whoever is given this service's tools gets this one.
-        tool('searchArticles', SearchQuery, t.array(Passage), async ({ query, limit = 5 }, trigger) => {
-            // Retrieve many, fast and approximate ...
-            const candidates = await trigger.context.vector().index('help-center')
-                .query(query)
-                .embedding(embedder(trigger.context))
-                .limit(limit * 3)
-                .find();
-            if (!candidates.length) return trigger.ok([]);   // nothing to rank: the reranker rejects an empty list
-
-            // ... then let the reranker read question and candidates together, and keep the best.
-            const ranked = await trigger.context.inference()
-                .reranker()
-                .query(query)
-                .with(candidates, { text: (candidate) => candidate.text, id: (candidate) => candidate.id })
-                .topK(limit)
-                .rerank();
-
-            await trigger.ok(ranked.results.map(({ index }) => toPassage(candidates[index])));
-        }, {
-            name: 'search_help_center',
-            description: 'Search the Velo help center: returns, shipping, assembly, sizes and care. Returns the most relevant passages with the title of their article.',
-            readOnly: true,
-            tags: ['public']
-        })
-    ];
+    handlers() {
+        return [
+            handler('importArticles')
+                .input(t.object({ articles: t.array(Article) }))
+                .output(t.object({ passages: t.number() }))
+                .changes()
+                .do(async ({ articles }, { context }) => {
+                    const passages = articles.flatMap(passagesOf);
+                    await context.vector().index('help-center')
+                        .documents(passages.map(({ id, articleId, title, text }) => ({
+                            id,
+                            text: `${title}\n${text}`,   // the title gives every passage its context
+                            metadata: { articleId, title }
+                        })))
+                        .embedding(embedder(context))
+                        .put();
+                    return { passages: passages.length };
+                }),
+    
+            // A tool is a handler with a description for the model. Whoever is given this service's tools gets this one.
+            tool('searchArticles')
+                .describe('Search the Velo help center: returns, shipping, assembly, sizes and care. Returns the most relevant passages with the title of their article.')
+                .input(SearchQuery)
+                .output(t.array(Passage))
+                .reads()
+                .tool({ name: 'search_help_center', tags: ['public'] })
+                .do(async ({ query, limit = 5 }, { context }) => {
+                    // Retrieve many, fast and approximate ...
+                    const candidates = await context.vector().index('help-center')
+                        .query(query)
+                        .embedding(embedder(context))
+                        .limit(limit * 3)
+                        .find();
+                    if (!candidates.length) return [];   // nothing to rank: the reranker rejects an empty list
+    
+                    // ... then let the reranker read question and candidates together, and keep the best.
+                    const ranked = await context.inference()
+                        .reranker()
+                        .query(query)
+                        .with(candidates, { text: (candidate) => candidate.text, id: (candidate) => candidate.id })
+                        .topK(limit)
+                        .rerank();
+    
+                    return ranked.results.map(({ index }) => toPassage(candidates[index]));
+                })
+        ];
+    }
 }

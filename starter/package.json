@@ -13,8 +13,8 @@
     "test": "yarn build && node --test dist/*.test.js"
   },
   "dependencies": {
-    "@3flows/intelligence": "0.9.8",
-    "@3flows/platform": "0.9.6"
+    "@3flows/intelligence": "0.10.0",
+    "@3flows/platform": "0.10.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

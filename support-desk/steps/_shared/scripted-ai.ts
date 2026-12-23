@@ -30,7 +30,7 @@ export class ScriptedAI extends AI {
         ScriptedAI.spoken = [];
     }
 
-    initialise(configuration: AIConfiguration): AI {
+    initialize(configuration: AIConfiguration): AI {
         this.configuration = configuration;
         return this;
     }

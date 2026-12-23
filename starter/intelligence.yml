@@ -1,3 +1,10 @@
+schema: 1
+tenants:
+  type: memory
+  level: P1
+  app: myintelligenceapp
+  tenants:
+    - { id: 01a2a3a3-83a4-756c-bdf5-8c40ba25c92e, name: "my-intelligence-app" }
 name: my-intelligence-app
 
 # One HTTP server. There are no services on it yet, but /health, /ping and /metrics already work.

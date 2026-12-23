@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { Register, Route, TriggerContext, t } from '@3flows/platform';
-import { InferenceTool, IntelligenceService, IntelligenceServiceContext, IntelligenceTrigger, handler } from '@3flows/intelligence';
+import { InferenceTool, IntelligenceService, IntelligenceServiceContext, IntelligenceCall, handler } from '@3flows/intelligence';
 import { Passage } from './help-center.js';
 import { HANDOVER, review, screen } from './guardrails.js';
 import { ChatTurn, chatOf, recent, remember } from './chat.js';
@@ -77,122 +77,168 @@ export type Correction = t.infer<typeof Correction>;
 
 @Register()
 export class SupportService extends IntelligenceService {
-    handlers = () => [
-        handler('draftReply', Ticket.omit({ attachments: true }), t.object({ reply: t.string() }), async (ticket, trigger) => {
-            const answer = await trigger.context.inference()
-                .chat()
-                .prompt('support.reply', { shop: 'Velo' })
-                .with(ticket)
-                .question('Draft a reply to this ticket.')
-                .answer();
-            await trigger.ok({ reply: answer.text ?? '' });
-        }),
-
-        // Platform handlers validate input but don't apply Zod defaults: default in code.
-        handler('createTicket', Ticket, StoredTicket, async ({ attachments = [], ...ticket }, trigger) => {
-            const { blob, doc } = trigger.context;
-            const id = randomUUID();
-
-            // Files go into blobs first, so triage can read them.
-            for (const { name, content } of attachments) {
-                await blob().container('attachments').file(`${id}/${name}`).upload(Readable.from([Buffer.from(content)]));
-            }
-
-            // Received is what the customer needs to know. Triage follows from the queue.
-            const stored: StoredTicket = { id, ...ticket, attachments: attachments.map((a) => a.name), triage: null, status: 'new', escalation: null };
-            await doc().collection('tickets').by(id).set(stored);
-            await trigger.context.mq().queue('ticket-created').send({ id });
-            await trigger.ok(stored);
-        }),
-
-        handler('getTicket', t.object({ id: t.string() }), StoredTicket, async ({ id }, trigger) => {
-            await trigger.ok(await trigger.context.doc().collection('tickets').by(id).get<StoredTicket>());
-        }),
-
-        handler('topicReport', t.object({}).optional(), t.record(t.string(), t.number()), async (_input, trigger) => {
-            const tickets = await trigger.context.doc().collection('tickets').find({}).all<StoredTicket>();
-            const counts: Record<string, number> = {};
-            for (const topic of tickets.flatMap((ticket) => ticket.triage?.topics ?? [])) counts[topic] = (counts[topic] ?? 0) + 1;
-            await trigger.ok(counts);
-        }),
-
-        handler('chat', ChatMessage, ChatAnswer, async ({ ticketId, message }, trigger) => {
-            const tickets = trigger.context.doc().collection('tickets');
-            const ticket = await tickets.by(ticketId).get<StoredTicket>();
-            if (!ticket) return trigger.notFound(`Ticket ${ticketId} not found`);
-
-            // Before the model: some messages must not reach the assistant at all.
-            const verdict = await screen(trigger.context, message);
-            if (!verdict.allowed) {
-                await tickets.by(ticketId).set({ ...ticket, status: 'needs-human', escalation: verdict.reason });
-                return trigger.ok({ answer: HANDOVER, sources: [] });
-            }
-
-            // Retrieve first, then answer from what was retrieved.
-            const articles = await helpCenter(trigger.context, message);
-
-            const history = await chatOf(trigger.context, ticketId);
-            const answer = await assistant(trigger.context, ticket, history)
-                .tools(ordersOf(ticket, trigger.context))
-                .with({ articles })
-                .question(message)
-                .answer();
-
-            // After the model: the reply is checked before the customer sees it.
-            const checked = await review(trigger.context, answer.text ?? '', articles);
-            if (!checked.allowed) {
-                await tickets.by(ticketId).set({ ...ticket, status: 'needs-human', escalation: checked.reason });
-                return trigger.ok({ answer: HANDOVER, sources: [] });
-            }
-
-            await remember(trigger.context, ticketId, message, answer.text ?? '');
-
-            await trigger.ok({ answer: answer.text ?? '', sources: articles.map((article) => article.id) });
-        }),
-
-        handler('transcript', t.object({ ticketId: t.string() }), t.array(Message), async ({ ticketId }, trigger) => {
-            await trigger.ok(await chatOf(trigger.context, ticketId));
-        }),
-
-        // Everything a person has to look at: unsure routing, and messages or replies the guardrails stopped.
-        handler('generalQueue', t.object({}).optional(), t.array(StoredTicket), async (_input, trigger) => {
-            await trigger.ok(await trigger.context.doc().collection('tickets').find({ status: { $ne: 'open' } }).all<StoredTicket>());
-        }),
-
-        // An agent routes a ticket. Where that differs from the model, it's recorded as a correction.
-        handler('routeTicket', t.object({ ticketId: t.string(), department: Department }), StoredTicket, async ({ ticketId, department }, trigger) => {
-            const { doc } = trigger.context;
-            const ticket = await doc().collection('tickets').by(ticketId).get<StoredTicket>();
-            if (!ticket) return trigger.notFound(`Ticket ${ticketId} not found`);
-            if (!ticket.triage) return trigger.notFound(`Ticket ${ticketId} has no triage to correct`);
-
-            if (department !== ticket.triage.department) {
-                const correction: Correction = {
-                    ticketId, subject: ticket.subject, body: ticket.body,
-                    suggested: ticket.triage.department, chosen: department, at: new Date().toISOString()
-                };
-                await doc().collection('corrections').by(ticketId).set(correction);
-            }
-
-            const routed: StoredTicket = { ...ticket, status: 'open', escalation: null, triage: { ...ticket.triage, department } };
-            await doc().collection('tickets').by(ticketId).set(routed);
-            await trigger.ok(routed);
-        }),
-
-        // Corrections in the format of evals/tickets.json: the evaluation set grows with real cases.
-        handler('evaluationCases', t.object({}).optional(), t.object({ cases: t.array(t.any()) }), async (_input, trigger) => {
-            const corrections = await trigger.context.doc().collection('corrections').find({}).all<Correction>();
-            await trigger.ok({
-                cases: corrections.map((c) => ({ id: `correction-${c.ticketId}`, input: { subject: c.subject, body: c.body }, expected: { department: c.chosen } }))
-            });
-        }),
-
-        // Business rule at work: a department's tickets, high priority first.
-        handler('queue', t.object({ department: Department }), t.array(StoredTicket), async ({ department }, trigger) => {
-            const tickets = await trigger.context.doc().collection('tickets').find({ status: 'open', 'triage.department': department }).all<StoredTicket>();
-            await trigger.ok(tickets.sort((a, b) => Number(b.triage?.priority === 'high') - Number(a.triage?.priority === 'high')));
-        })
-    ];
+    handlers() {
+        return [
+            handler('draftReply')
+                .input(Ticket.omit({ attachments: true }))
+                .output(t.object({ reply: t.string() }))
+                .changes()
+                .do(async (ticket, { context }) => {
+                    const answer = await context.inference()
+                        .chat()
+                        .prompt('support.reply', { shop: 'Velo' })
+                        .with(ticket)
+                        .question('Draft a reply to this ticket.')
+                        .answer();
+                    return { reply: answer.text ?? '' };
+                }),
+    
+            // Platform handlers validate input but don't apply Zod defaults: default in code.
+            handler('createTicket')
+                .input(Ticket)
+                .output(StoredTicket)
+                .changes()
+                .do(async ({ attachments = [], ...ticket }, { context }) => {
+                    const { blob, doc } = context;
+                    const id = randomUUID();
+    
+                    // Files go into blobs first, so triage can read them.
+                    for (const { name, content } of attachments) {
+                        await blob().container('attachments').file(`${id}/${name}`).upload(Readable.from([Buffer.from(content)]));
+                    }
+    
+                    // Received is what the customer needs to know. Triage follows from the queue.
+                    const stored: StoredTicket = { id, ...ticket, attachments: attachments.map((a) => a.name), triage: null, status: 'new', escalation: null };
+                    await doc().collection('tickets').by(id).set(stored);
+                    await context.mq().queue('ticket-created').send({ id });
+                    return stored;
+                }),
+    
+            handler('getTicket')
+                .input(t.object({ id: t.string() }))
+                .output(StoredTicket)
+                .reads()
+                .errors({ NOT_FOUND: 404 })
+                .do(async ({ id }, { context, fail }) => {
+                    const ticket = await context.doc().collection('tickets').by(id).get<StoredTicket>();
+                    return ticket ?? fail('NOT_FOUND', `Ticket ${id} not found`);
+                }),
+    
+            handler('topicReport')
+                .input(t.object({}).optional())
+                .output(t.record(t.string(), t.number()))
+                .changes()
+                .do(async (_input, { context }) => {
+                    const tickets = await context.doc().collection('tickets').find({}).all<StoredTicket>();
+                    const counts: Record<string, number> = {};
+                    for (const topic of tickets.flatMap((ticket) => ticket.triage?.topics ?? [])) counts[topic] = (counts[topic] ?? 0) + 1;
+                    return counts;
+                }),
+    
+            handler('chat')
+                .input(ChatMessage)
+                .output(ChatAnswer)
+                .changes()
+                .errors({ NOT_FOUND: 404 })
+                .do(async ({ ticketId, message }, { context, fail }) => {
+                    const tickets = context.doc().collection('tickets');
+                    const ticket = await tickets.by(ticketId).get<StoredTicket>();
+                    if (!ticket) return fail('NOT_FOUND', `Ticket ${ticketId} not found`);
+    
+                    // Before the model: some messages must not reach the assistant at all.
+                    const verdict = await screen(context, message);
+                    if (!verdict.allowed) {
+                        await tickets.by(ticketId).set({ ...ticket, status: 'needs-human', escalation: verdict.reason });
+                        return { answer: HANDOVER, sources: [] };
+                    }
+    
+                    // Retrieve first, then answer from what was retrieved.
+                    const articles = await helpCenter(context, message);
+    
+                    const history = await chatOf(context, ticketId);
+                    const answer = await assistant(context, ticket, history)
+                        .tools(ordersOf(ticket, context))
+                        .with({ articles })
+                        .question(message)
+                        .answer();
+    
+                    // After the model: the reply is checked before the customer sees it.
+                    const checked = await review(context, answer.text ?? '', articles);
+                    if (!checked.allowed) {
+                        await tickets.by(ticketId).set({ ...ticket, status: 'needs-human', escalation: checked.reason });
+                        return { answer: HANDOVER, sources: [] };
+                    }
+    
+                    await remember(context, ticketId, message, answer.text ?? '');
+    
+                    return { answer: answer.text ?? '', sources: articles.map((article) => article.id) };
+                }),
+    
+            handler('transcript')
+                .input(t.object({ ticketId: t.string() }))
+                .output(t.array(Message))
+                .changes()
+                .do(async ({ ticketId }, { context }) => {
+                    return await chatOf(context, ticketId);
+                }),
+    
+            // Everything a person has to look at: unsure routing, and messages or replies the guardrails stopped.
+            handler('generalQueue')
+                .input(t.object({}).optional())
+                .output(t.array(StoredTicket))
+                .changes()
+                .do(async (_input, { context }) => {
+                    return await context.doc().collection('tickets').find({ status: { $ne: 'open' } }).all<StoredTicket>();
+                }),
+    
+            // An agent routes a ticket. Where that differs from the model, it's recorded as a correction.
+            handler('routeTicket')
+                .input(t.object({ ticketId: t.string(), department: Department }))
+                .output(StoredTicket)
+                .changes()
+                .errors({ NOT_FOUND: 404 })
+                .do(async ({ ticketId, department }, { context, fail }) => {
+                    const { doc } = context;
+                    const ticket = await doc().collection('tickets').by(ticketId).get<StoredTicket>();
+                    if (!ticket) return fail('NOT_FOUND', `Ticket ${ticketId} not found`);
+                    if (!ticket.triage) return fail('NOT_FOUND', `Ticket ${ticketId} has no triage to correct`);
+    
+                    if (department !== ticket.triage.department) {
+                        const correction: Correction = {
+                            ticketId, subject: ticket.subject, body: ticket.body,
+                            suggested: ticket.triage.department, chosen: department, at: new Date().toISOString()
+                        };
+                        await doc().collection('corrections').by(ticketId).set(correction);
+                    }
+    
+                    const routed: StoredTicket = { ...ticket, status: 'open', escalation: null, triage: { ...ticket.triage, department } };
+                    await doc().collection('tickets').by(ticketId).set(routed);
+                    return routed;
+                }),
+    
+            // Corrections in the format of evals/tickets.json: the evaluation set grows with real cases.
+            handler('evaluationCases')
+                .input(t.object({}).optional())
+                .output(t.object({ cases: t.array(t.any()) }))
+                .changes()
+                .do(async (_input, { context }) => {
+                    const corrections = await context.doc().collection('corrections').find({}).all<Correction>();
+                    return {
+                        cases: corrections.map((c) => ({ id: `correction-${c.ticketId}`, input: { subject: c.subject, body: c.body }, expected: { department: c.chosen } }))
+                    };
+                }),
+    
+            // Business rule at work: a department's tickets, high priority first.
+            handler('queue')
+                .input(t.object({ department: Department }))
+                .output(t.array(StoredTicket))
+                .changes()
+                .do(async ({ department }, { context }) => {
+                    const tickets = await context.doc().collection('tickets').find({ status: 'open', 'triage.department': department }).all<StoredTicket>();
+                    return tickets.sort((a, b) => Number(b.triage?.priority === 'high') - Number(a.triage?.priority === 'high'));
+                })
+        ];
+    }
 
     routes(): Route {
         const route = super.routes();
@@ -200,7 +246,7 @@ export class SupportService extends IntelligenceService {
         // The same assistant, streamed: the text is sent while it's generated.
         // A streamed reply can't be reviewed before it's sent: stream only where that's acceptable.
         route.http().post('/chat/stream').do(async (params, trigger) => {
-            const context = trigger.context as IntelligenceTrigger['context'];
+            const context = trigger.context as IntelligenceCall['context'];
             const { ticketId, message } = ChatMessage.parse(params);   // routes don't validate: do it here
             const ticket = await context.doc().collection('tickets').by(ticketId).get<StoredTicket>();
             if (!ticket) return trigger.notFound(`Ticket ${ticketId} not found`);
@@ -208,7 +254,7 @@ export class SupportService extends IntelligenceService {
             const verdict = await screen(context, message);
             if (!verdict.allowed) {
                 await context.doc().collection('tickets').by(ticketId).set({ ...ticket, status: 'needs-human', escalation: verdict.reason });
-                trigger.setReadble(Readable.from([HANDOVER]), { mimeType: 'text/plain; charset=utf-8' });
+                trigger.setReadable(Readable.from([HANDOVER]), { mimeType: 'text/plain; charset=utf-8' });
                 return trigger.ok();
             }
 
@@ -221,13 +267,13 @@ export class SupportService extends IntelligenceService {
                 if (result.status === 'completed') void remember(context, ticketId, message, result.value.text ?? '');
             });
 
-            trigger.setReadble(stream.toReadable({ format: 'text' }), { mimeType: 'text/plain; charset=utf-8' });
+            trigger.setReadable(stream.toReadable({ format: 'text' }), { mimeType: 'text/plain; charset=utf-8' });
             await trigger.ok();
         });
 
         // Triage from the queue. A failed model call is a state, not a lost ticket.
         route.mq().queue('ticket-created').do(async (message, trigger) => {
-            const context = trigger.context as IntelligenceTrigger['context'];
+            const context = trigger.context as IntelligenceCall['context'];
             const tickets = context.doc().collection('tickets');
             const ticket = await tickets.by((message as { id: string }).id).get<StoredTicket>();
             if (!ticket) return;

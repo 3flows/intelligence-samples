@@ -30,27 +30,37 @@ function toPassage(hit: { id: string; text: string; metadata?: Record<string, st
 
 @Register()
 export class HelpCenterService extends IntelligenceService {
-    handlers = () => [
-        handler('importArticles', t.object({ articles: t.array(Article) }), t.object({ passages: t.number() }), async ({ articles }, trigger) => {
-            const passages = articles.flatMap(passagesOf);
-            await trigger.context.vector().index('help-center')
-                .documents(passages.map(({ id, articleId, title, text }) => ({
-                    id,
-                    text: `${title}\n${text}`,   // the title gives every passage its context
-                    metadata: { articleId, title }
-                })))
-                .embedding(embedder(trigger.context))
-                .put();
-            await trigger.ok({ passages: passages.length });
-        }),
-
-        handler('searchArticles', SearchQuery, t.array(Passage), async ({ query, limit = 5 }, trigger) => {
-            const hits = await trigger.context.vector().index('help-center')
-                .query(query)
-                .embedding(embedder(trigger.context))
-                .limit(limit)
-                .find();
-            await trigger.ok(hits.map(toPassage));
-        })
-    ];
+    handlers() {
+        return [
+            handler('importArticles')
+                .input(t.object({ articles: t.array(Article) }))
+                .output(t.object({ passages: t.number() }))
+                .changes()
+                .do(async ({ articles }, { context }) => {
+                    const passages = articles.flatMap(passagesOf);
+                    await context.vector().index('help-center')
+                        .documents(passages.map(({ id, articleId, title, text }) => ({
+                            id,
+                            text: `${title}\n${text}`,   // the title gives every passage its context
+                            metadata: { articleId, title }
+                        })))
+                        .embedding(embedder(context))
+                        .put();
+                    return { passages: passages.length };
+                }),
+    
+            handler('searchArticles')
+                .input(SearchQuery)
+                .output(t.array(Passage))
+                .reads()
+                .do(async ({ query, limit = 5 }, { context }) => {
+                    const hits = await context.vector().index('help-center')
+                        .query(query)
+                        .embedding(embedder(context))
+                        .limit(limit)
+                        .find();
+                    return hits.map(toPassage);
+                })
+        ];
+    }
 }

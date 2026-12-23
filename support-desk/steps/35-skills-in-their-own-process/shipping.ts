@@ -18,20 +18,23 @@ export const seen: Array<{ subject?: string; roles?: string[]; place?: string; c
 
 @Register()
 export class ShippingService extends IntelligenceService {
-    handlers = () => [
-        tool('trackParcel', t.object({ order: t.string().describe('Order number like A-1042') }), Parcel.nullable(), async ({ order }, trigger) => {
-            // The same turn as in the desk's process: the person, their roles, the place.
-            const turn = currentChatbotTurn();
-            seen.push({ subject: turn?.principal?.subject, roles: turn?.principal?.roles, place: turn?.place, chatbot: turn?.chatbot });
-            if (!turn?.principal?.roles.includes('support')) return trigger.ok(null);
-            await trigger.ok(PARCELS[order] ?? null);
-        }, {
-            name: 'track_parcel',
-            description: 'Where the parcel of an order is: carrier, status and the last scan. null if it has not been shipped.',
-            readOnly: true,
-            tags: ['shipping']
-        })
-    ];
+    handlers() {
+        return [
+            tool('trackParcel')
+                .describe('Where the parcel of an order is: carrier, status and the last scan. null if it has not been shipped.')
+                .input(t.object({ order: t.string().describe('Order number like A-1042') }))
+                .output(Parcel.nullable())
+                .reads()
+                .tool({ name: 'track_parcel', tags: ['shipping'] })
+                .do(async ({ order }) => {
+                    // The same turn as in the desk's process: the person, their roles, the place.
+                    const turn = currentChatbotTurn();
+                    seen.push({ subject: turn?.principal?.subject, roles: turn?.principal?.roles, place: turn?.place, chatbot: turn?.chatbot });
+                    if (!turn?.principal?.roles.includes('support')) return null;
+                    return PARCELS[order] ?? null;
+                })
+        ];
+    }
 }
 
 /** The group's skill, described to whoever asks (`IntelligenceSkillsService`, `skills.describe`). */

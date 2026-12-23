@@ -72,9 +72,9 @@
     "eval:22": "yarn build && BASELINE=steps/17-improve-with-evidence/evals/report.json node dist/steps/22-model-per-job/eval.js"
   },
   "dependencies": {
-    "@3flows/connectors-slack": "0.2.0-next.12",
-    "@3flows/intelligence": "0.9.8",
-    "@3flows/platform": "0.9.6",
+    "@3flows/connectors-slack": "0.2.0-next.14",
+    "@3flows/intelligence": "0.10.0",
+    "@3flows/platform": "0.10.0",
     "@cedar-policy/cedar-wasm": "4.16.0"
   },
   "devDependencies": {

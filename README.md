@@ -7,7 +7,7 @@ Runnable samples for [`@3flows/intelligence`](https://github.com/3flows/intellig
 ## Support desk
 
 The support desk of Velo, a small bike shop, in ten parts. Every step continues from the one before it.
-All steps run on `@3flows/intelligence@0.9.8` (with `@3flows/platform@0.9.6`).
+All steps run on `@3flows/intelligence@0.10.0` (with `@3flows/platform@0.10.0`). The steps for 0.9.8 are on the branch `0.9`.
 
 | Step | Concept |
 |---|---|

@@ -1,4 +1,11 @@
 # The warehouse team's skill group: a process of its own (yarn group:35).
+schema: 1
+tenants:
+  type: memory
+  level: P1
+  app: shippingskills
+  tenants:
+    - { id: 01a2a3a3-6d0f-7579-b4ab-c68b0d7d0817, name: "shipping-skills" }
 name: shipping-skills
 
 services:

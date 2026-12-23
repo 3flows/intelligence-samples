@@ -19,22 +19,27 @@ export const SAMPLE_ORDERS: Order[] = [
 /** Stands in for the shop's order system. */
 @Register()
 export class OrdersService extends Service {
-    handlers = () => [
-        handler(
-            'lookupOrder',
-            t.object({ number: t.string().describe('Order number like A-1042'), email: t.string() }),
-            Order.nullable(),
-            async ({ number, email }, trigger) => {
-                const order = await trigger.context.doc().collection('orders').by(number).get<Order>();
-                // Only the customer who placed the order gets to see it.
-                await trigger.ok(order && order.email === email ? order : null);
-            },
-            'Look up an order by its number: status, items and shipping date. Returns null if there is no such order for this customer.'
-        ),
-
-        handler('seedOrders', t.object({}).optional(), t.object({ orders: t.number() }), async (_input, trigger) => {
-            for (const order of SAMPLE_ORDERS) await trigger.context.doc().collection('orders').by(order.number).set(order);
-            await trigger.ok({ orders: SAMPLE_ORDERS.length });
-        })
-    ];
+    handlers() {
+        return [
+            handler('lookupOrder')
+                .describe('Look up an order by its number: status, items and shipping date. Returns null if there is no such order for this customer.')
+                .input(t.object({ number: t.string().describe('Order number like A-1042'), email: t.string() }))
+                .output(Order.nullable())
+                .reads()
+                .do(async ({ number, email }, { context }) => {
+                    const order = await context.doc().collection('orders').by(number).get<Order>();
+                    // Only the customer who placed the order gets to see it.
+                    return order && order.email === email ? order : null;
+                }),
+    
+            handler('seedOrders')
+                .input(t.object({}).optional())
+                .output(t.object({ orders: t.number() }))
+                .changes()
+                .do(async (_input, { context }) => {
+                    for (const order of SAMPLE_ORDERS) await context.doc().collection('orders').by(order.number).set(order);
+                    return { orders: SAMPLE_ORDERS.length };
+                })
+        ];
+    }
 }

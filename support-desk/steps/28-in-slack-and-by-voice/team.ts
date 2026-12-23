@@ -31,17 +31,20 @@ ChatbotPrincipals.resolve(({ channel, actor, fromToken }) => {
 /** What the team may look up: any order, by its number. Only for the support team, and only where nobody reads along. */
 @Register()
 export class TeamService extends IntelligenceService {
-    handlers = () => [
-        tool('lookupAnyOrder', t.object({ number: t.string().describe('Order number like A-1042') }), Order.nullable(), async ({ number }, trigger) => {
-            // The skill's condition is the first lock; this is the second. The turn, not the model, says who asks, and where.
-            const turn = currentChatbotTurn();
-            if (!turn?.principal?.roles.includes('support') || turn.place !== 'private') return trigger.ok(null);
-            await trigger.ok((await trigger.context.doc().collection('orders').by(number).get<Order>()) ?? null);
-        }, {
-            name: 'look_up_order',
-            description: 'Look up any customer order by its number: customer, status, items and shipping date.',
-            readOnly: true,
-            tags: ['team']
-        })
-    ];
+    handlers() {
+        return [
+            tool('lookupAnyOrder')
+                .describe('Look up any customer order by its number: customer, status, items and shipping date.')
+                .input(t.object({ number: t.string().describe('Order number like A-1042') }))
+                .output(Order.nullable())
+                .reads()
+                .tool({ name: 'look_up_order', tags: ['team'] })
+                .do(async ({ number }, { context }) => {
+                    // The skill's condition is the first lock; this is the second. The turn, not the model, says who asks, and where.
+                    const turn = currentChatbotTurn();
+                    if (!turn?.principal?.roles.includes('support') || turn.place !== 'private') return null;
+                    return (await context.doc().collection('orders').by(number).get<Order>()) ?? null;
+                })
+        ];
+    }
 }

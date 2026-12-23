@@ -1,5 +1,12 @@
 # Velo's AI gateway: one place for every model the shop's applications use (yarn gateway:38).
 # The provider keys are here, and only here. Applications ask for an alias; the gateway picks the model.
+schema: 1
+tenants:
+  type: memory
+  level: P1
+  app: veloaigateway
+  tenants:
+    - { id: 01a2a3a3-6d0f-7579-b4ab-c68b0d7d0817, name: "velo-ai-gateway" }
 name: velo-ai-gateway
 
 https:

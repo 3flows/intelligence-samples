@@ -1,5 +1,12 @@
 # Production: the same services, prompts and AIs as intelligence.yml; durable providers underneath.
 # The parity test in step.test.ts fails if the two drift apart.
+schema: 1
+tenants:
+  type: memory
+  level: P1
+  app: supportdesk
+  tenants:
+    - { id: 01a2a3a3-6d0f-7579-b4ab-c68b0d7d0817, name: "support-desk" }
 name: support-desk
 
 # In production, a finding of the startup validation stops the start instead of printing a warning.

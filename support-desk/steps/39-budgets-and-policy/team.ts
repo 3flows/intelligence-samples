@@ -49,36 +49,40 @@ const TicketLine = t.object({
 /** What the team may look up: tickets, and any order by its number. Only for the support team, and only where nobody reads along. */
 @Register()
 export class TeamService extends IntelligenceService {
-    handlers = () => [
-        tool('lookupAnyOrder', t.object({ number: t.string().describe('Order number like A-1042') }), Order.nullable(), async ({ number }, trigger) => {
-            // The skill's condition is the first lock; this is the second. The turn, not the model, says who asks, and where.
-            if (!forTheTeam()) return trigger.ok(null);
-            await trigger.ok((await trigger.context.doc().collection('orders').by(number).get<Order>()) ?? null);
-        }, {
-            name: 'look_up_order',
-            description: 'Look up any customer order by its number: customer, status, items and shipping date.',
-            readOnly: true,
-            tags: ['team']
-        }),
-
-        tool('listTickets', t.object({ topic: Topic.optional().describe('Only tickets about this topic') }), t.array(TicketLine), async ({ topic }, trigger) => {
-            if (!forTheTeam()) return trigger.ok([]);
-            const tickets = await trigger.context.doc().collection('tickets').find({}).limit(0).all<StoredTicket>();
-            await trigger.ok(tickets
-                .filter((ticket) => !topic || ticket.triage?.topics.includes(topic))
-                .map((ticket) => ({
-                    id: ticket.id,
-                    email: ticket.email,
-                    subject: ticket.subject,
-                    status: ticket.status,
-                    orderNumber: ticket.triage?.orderNumber ?? null,
-                    summary: ticket.triage?.summary ?? null
-                })));
-        }, {
-            name: 'list_tickets',
-            description: 'List the support tickets, optionally only those about a topic: id, customer email, subject, status, order number and summary.',
-            readOnly: true,
-            tags: ['team']
-        })
-    ];
+    handlers() {
+        return [
+            tool('lookupAnyOrder')
+                .describe('Look up any customer order by its number: customer, status, items and shipping date.')
+                .input(t.object({ number: t.string().describe('Order number like A-1042') }))
+                .output(Order.nullable())
+                .reads()
+                .tool({ name: 'look_up_order', tags: ['team'] })
+                .do(async ({ number }, { context }) => {
+                    // The skill's condition is the first lock; this is the second. The turn, not the model, says who asks, and where.
+                    if (!forTheTeam()) return null;
+                    return (await context.doc().collection('orders').by(number).get<Order>()) ?? null;
+                }),
+    
+            tool('listTickets')
+                .describe('List the support tickets, optionally only those about a topic: id, customer email, subject, status, order number and summary.')
+                .input(t.object({ topic: Topic.optional().describe('Only tickets about this topic') }))
+                .output(t.array(TicketLine))
+                .reads()
+                .tool({ name: 'list_tickets', tags: ['team'] })
+                .do(async ({ topic }, { context }) => {
+                    if (!forTheTeam()) return [];
+                    const tickets = await context.doc().collection('tickets').find({}).limit(0).all<StoredTicket>();
+                    return tickets
+                        .filter((ticket) => !topic || ticket.triage?.topics.includes(topic))
+                        .map((ticket) => ({
+                            id: ticket.id,
+                            email: ticket.email,
+                            subject: ticket.subject,
+                            status: ticket.status,
+                            orderNumber: ticket.triage?.orderNumber ?? null,
+                            summary: ticket.triage?.summary ?? null
+                        }));
+                })
+        ];
+    }
 }
