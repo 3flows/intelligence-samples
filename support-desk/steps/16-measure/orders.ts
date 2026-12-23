@@ -31,7 +31,7 @@ export class OrdersService extends Service {
                     // Only the customer who placed the order gets to see it.
                     return order && order.email === email ? order : null;
                 }),
-    
+
             handler('seedOrders')
                 .input(t.object({}).optional())
                 .output(t.object({ orders: t.number() }))

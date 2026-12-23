@@ -30,7 +30,7 @@ export class SupportService extends IntelligenceService {
                         .answer();
                     return { reply: answer.text ?? '' };
                 }),
-    
+
             handler('createTicket')
                 .input(Ticket)
                 .output(StoredTicket)
@@ -42,7 +42,7 @@ export class SupportService extends IntelligenceService {
                     await context.doc().collection('tickets').by(stored.id).set(stored);
                     return stored;
                 }),
-    
+
             handler('getTicket')
                 .input(t.object({ id: t.string() }))
                 .output(StoredTicket)
@@ -52,7 +52,7 @@ export class SupportService extends IntelligenceService {
                     const ticket = await context.doc().collection('tickets').by(id).get<StoredTicket>();
                     return ticket ?? fail('NOT_FOUND', `Ticket ${id} not found`);
                 }),
-    
+
             handler('topicReport')
                 .input(t.object({}).optional())
                 .output(t.record(t.string(), t.number()))
@@ -63,7 +63,7 @@ export class SupportService extends IntelligenceService {
                     for (const topic of tickets.flatMap((ticket) => ticket.triage.topics)) counts[topic] = (counts[topic] ?? 0) + 1;
                     return counts;
                 }),
-    
+
             // Business rule at work: a department's tickets, high priority first.
             handler('queue')
                 .input(t.object({ department: Department }))

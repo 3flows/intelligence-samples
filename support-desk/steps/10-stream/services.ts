@@ -42,7 +42,7 @@ export class SupportService extends IntelligenceService {
                         .answer();
                     return { reply: answer.text ?? '' };
                 }),
-    
+
             handler('createTicket')
                 .input(Ticket)
                 .output(StoredTicket)
@@ -54,7 +54,7 @@ export class SupportService extends IntelligenceService {
                     await context.doc().collection('tickets').by(stored.id).set(stored);
                     return stored;
                 }),
-    
+
             handler('getTicket')
                 .input(t.object({ id: t.string() }))
                 .output(StoredTicket)
@@ -64,7 +64,7 @@ export class SupportService extends IntelligenceService {
                     const ticket = await context.doc().collection('tickets').by(id).get<StoredTicket>();
                     return ticket ?? fail('NOT_FOUND', `Ticket ${id} not found`);
                 }),
-    
+
             handler('topicReport')
                 .input(t.object({}).optional())
                 .output(t.record(t.string(), t.number()))
@@ -75,7 +75,7 @@ export class SupportService extends IntelligenceService {
                     for (const topic of tickets.flatMap((ticket) => ticket.triage.topics)) counts[topic] = (counts[topic] ?? 0) + 1;
                     return counts;
                 }),
-    
+
             handler('chat')
                 .input(ChatMessage)
                 .output(ChatAnswer)
@@ -84,13 +84,13 @@ export class SupportService extends IntelligenceService {
                 .do(async ({ ticketId, message }, { context, fail }) => {
                     const ticket = await context.doc().collection('tickets').by(ticketId).get<StoredTicket>();
                     if (!ticket) return fail('NOT_FOUND', `Ticket ${ticketId} not found`);
-    
+
                     const history = await chatOf(context, ticketId);
                     const answer = await assistant(context, ticket, history).question(message).answer();
                     await remember(context, ticketId, message, answer.text ?? '');
                     return { answer: answer.text ?? '' };
                 }),
-    
+
             handler('transcript')
                 .input(t.object({ ticketId: t.string() }))
                 .output(t.array(Message))
@@ -98,7 +98,7 @@ export class SupportService extends IntelligenceService {
                 .do(async ({ ticketId }, { context }) => {
                     return await chatOf(context, ticketId);
                 }),
-    
+
             // Business rule at work: a department's tickets, high priority first.
             handler('queue')
                 .input(t.object({ department: Department }))

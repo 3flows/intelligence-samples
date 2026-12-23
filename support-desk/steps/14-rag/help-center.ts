@@ -48,7 +48,7 @@ export class HelpCenterService extends IntelligenceService {
                         .put();
                     return { passages: passages.length };
                 }),
-    
+
             handler('searchArticles')
                 .input(SearchQuery)
                 .output(t.array(Passage))

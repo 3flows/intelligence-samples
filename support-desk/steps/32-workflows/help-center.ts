@@ -48,7 +48,7 @@ export class HelpCenterService extends IntelligenceService {
                         .put();
                     return { passages: passages.length };
                 }),
-    
+
             // A tool is a handler with a description for the model. Whoever is given this service's tools gets this one.
             tool('searchArticles')
                 .describe('Search the Velo help center: returns, shipping, assembly, sizes and care. Returns the most relevant passages with the title of their article.')
@@ -64,7 +64,7 @@ export class HelpCenterService extends IntelligenceService {
                         .limit(limit * 3)
                         .find();
                     if (!candidates.length) return [];   // nothing to rank: the reranker rejects an empty list
-    
+
                     // ... then let the reranker read question and candidates together, and keep the best.
                     const ranked = await context.inference()
                         .reranker()
@@ -72,7 +72,7 @@ export class HelpCenterService extends IntelligenceService {
                         .with(candidates, { text: (candidate) => candidate.text, id: (candidate) => candidate.id })
                         .topK(limit)
                         .rerank();
-    
+
                     return ranked.results.map(({ index }) => toPassage(candidates[index]));
                 })
         ];

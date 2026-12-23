@@ -62,7 +62,7 @@ export class TeamService extends IntelligenceService {
                     if (!forTheTeam()) return null;
                     return (await context.doc().collection('orders').by(number).get<Order>()) ?? null;
                 }),
-    
+
             tool('listTickets')
                 .describe('List the support tickets, optionally only those about a topic: id, customer email, subject, status, order number and summary.')
                 .input(t.object({ topic: Topic.optional().describe('Only tickets about this topic') }))

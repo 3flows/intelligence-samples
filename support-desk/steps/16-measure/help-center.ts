@@ -48,7 +48,7 @@ export class HelpCenterService extends IntelligenceService {
                         .put();
                     return { passages: passages.length };
                 }),
-    
+
             handler('searchArticles')
                 .input(SearchQuery)
                 .output(t.array(Passage))
@@ -61,7 +61,7 @@ export class HelpCenterService extends IntelligenceService {
                         .limit(limit * 3)
                         .find();
                     if (!candidates.length) return [];   // nothing to rank: the reranker rejects an empty list
-    
+
                     // ... then let the reranker read question and candidates together, and keep the best.
                     const ranked = await context.inference()
                         .reranker()
@@ -69,7 +69,7 @@ export class HelpCenterService extends IntelligenceService {
                         .with(candidates, { text: (candidate) => candidate.text, id: (candidate) => candidate.id })
                         .topK(limit)
                         .rerank();
-    
+
                     return ranked.results.map(({ index }) => toPassage(candidates[index]));
                 })
         ];

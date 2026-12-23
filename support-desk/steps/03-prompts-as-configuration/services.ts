@@ -21,14 +21,14 @@ export class SupportService extends IntelligenceService {
                     const answer = await context.inference().chat().question(question).answer();
                     return { answer: answer.text ?? '' };
                 }),
-    
+
             handler('draftReply')
                 .input(Ticket)
                 .output(Reply)
                 .changes()
                 .do(async (ticket, { context }) => {
                     const { inference } = context;
-    
+
                     const answer = await inference()
                         .chat()
                         // Policy lives in YAML now: the reviewed, versioned prompt support.reply.
@@ -36,7 +36,7 @@ export class SupportService extends IntelligenceService {
                         .with(ticket)
                         .question('Draft a reply to this ticket.')
                         .answer();
-    
+
                     return { reply: answer.text ?? '' };
                 })
         ];
