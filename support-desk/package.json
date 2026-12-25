@@ -73,8 +73,8 @@
   },
   "dependencies": {
     "@3flows/connectors-slack": "0.2.0-next.14",
-    "@3flows/intelligence": "0.10.0",
-    "@3flows/platform": "0.10.0",
+    "@3flows/intelligence": "0.10.1",
+    "@3flows/platform": "0.10.1",
     "@cedar-policy/cedar-wasm": "4.16.0"
   },
   "devDependencies": {

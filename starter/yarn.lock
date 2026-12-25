@@ -5,24 +5,24 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
-"@3flows/intelligence@npm:0.10.0":
-  version: 0.10.0
-  resolution: "@3flows/intelligence@npm:0.10.0::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%403flows%2Fintelligence%2F0.10.0%2Ffbbb4c41c03fee17fa9e715579255ab0a5b90aff"
+"@3flows/intelligence@npm:0.10.1":
+  version: 0.10.1
+  resolution: "@3flows/intelligence@npm:0.10.1::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%403flows%2Fintelligence%2F0.10.1%2F808e6597fa6acd6489dc5fab91e306959c3e3562"
   dependencies:
-    "@3flows/platform": "npm:0.10.0"
+    "@3flows/platform": "npm:0.10.1"
     "@azure/identity": "npm:^4.14.1"
     "@mlflow/core": "npm:^0.5.0"
     "@prometheus-io/client": "npm:^0.16.1"
     "@resvg/resvg-js": "npm:2.6.2"
     "@viz-js/viz": "npm:^3.32.0"
     dejavu-fonts-ttf: "npm:2.37.3"
-  checksum: 10c0/9ec58ebb973b46f78094bdcb60ae144144ecd32494727c990cf2c995c486a444cad4d4458c655b3bc93df6277b9b143fde8c04c2ce78092c6989b54d66ad7130
+  checksum: 10c0/ec2a9b174c715ac957cc37086e9d82ec32746744bceeeb918aec3b844d28d8a987b02597485ae162ee0aa8756ad963b7448d786afb3816f93f8050c37495351a
   languageName: node
   linkType: hard
 
-"@3flows/platform@npm:0.10.0":
-  version: 0.10.0
-  resolution: "@3flows/platform@npm:0.10.0::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%403flows%2Fplatform%2F0.10.0%2F95f2497b75cf3f50da60776354f30521819fb064"
+"@3flows/platform@npm:0.10.1":
+  version: 0.10.1
+  resolution: "@3flows/platform@npm:0.10.1::__archiveUrl=https%3A%2F%2Fnpm.pkg.github.com%2Fdownload%2F%403flows%2Fplatform%2F0.10.1%2Ff3a66b7e7634a7fc9ac0a3d0aae34c6cf06eface"
   dependencies:
     "@apollo/server": "npm:^6.0.1"
     "@as-integrations/express5": "npm:^2.0.0"
@@ -91,7 +91,7 @@ __metadata:
     platform-journal: dist/src/journals/cli.js
     platform-policy-bundle: dist/src/policies/bundles/cli.js
     platform-tenant: dist/src/tenants/cli.js
-  checksum: 10c0/326705836c86cc46895eee22878672d64ac6c64b87cd3b38524be7f2cfed1098db157f567661a9aa30a81340ad7fce3b040c65bc2d88e3e406a601ca1565ac7b
+  checksum: 10c0/e1bd7f1a756179501e22da96ab4b44c93d5ba64c202ae9b655297d69734838f459e9e26860c7071ac2539109dd11683f995e3184c2785f4958b2267791e014b2
   languageName: node
   linkType: hard
 
@@ -4365,8 +4365,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "my-intelligence-app@workspace:."
   dependencies:
-    "@3flows/intelligence": "npm:0.10.0"
-    "@3flows/platform": "npm:0.10.0"
+    "@3flows/intelligence": "npm:0.10.1"
+    "@3flows/platform": "npm:0.10.1"
     "@types/node": "npm:^24.0.0"
     typescript: "npm:^6.0.3"
   languageName: unknown
